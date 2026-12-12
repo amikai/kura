@@ -1,0 +1,17 @@
+{
+  "name": "compose-lint",
+  "version": "0.1.0",
+  "description": "Review, lint and improve Docker Compose files: secrets, networking, reliability, image hygiene, maintainability and documentation",
+  "author": {
+    "name": "charliie-dev"
+  },
+  "homepage": "https://github.com/charliie-dev/kura/tree/main/plugins/compose-lint",
+  "repository": "https://github.com/charliie-dev/kura",
+  "license": "MIT",
+  "keywords": [
+    "docker",
+    "compose",
+    "lint",
+    "skill"
+  ]
+}

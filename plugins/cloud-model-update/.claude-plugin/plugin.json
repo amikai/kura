@@ -1,0 +1,18 @@
+{
+  "name": "cloud-model-update",
+  "version": "0.1.0",
+  "description": "Add, upgrade or check a GPT, Claude or Grok model on Azure, Amazon Bedrock or Google Vertex AI and register it in Claude Code or Grok Build with a live connection test",
+  "author": {
+    "name": "charliie-dev"
+  },
+  "homepage": "https://github.com/charliie-dev/kura/tree/main/plugins/cloud-model-update",
+  "repository": "https://github.com/charliie-dev/kura",
+  "license": "MIT",
+  "keywords": [
+    "models",
+    "azure",
+    "bedrock",
+    "vertex",
+    "skill"
+  ]
+}

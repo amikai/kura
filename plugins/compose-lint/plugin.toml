@@ -1,0 +1,6 @@
+name = "compose-lint"
+version = "0.1.0"
+description = "Review, lint and improve Docker Compose files: secrets, networking, reliability, image hygiene, maintainability and documentation"
+category = "development"
+keywords = ["docker", "compose", "lint", "skill"]
+license = "MIT"

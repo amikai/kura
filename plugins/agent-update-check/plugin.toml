@@ -1,0 +1,6 @@
+name = "agent-update-check"
+version = "0.1.0"
+description = "Audit Claude Code or Grok Build configuration and integrations after an upgrade, and recommend settings worth adopting"
+category = "productivity"
+keywords = ["claude-code", "grok-build", "upgrade", "settings", "skill"]
+license = "MIT"

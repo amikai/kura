@@ -1,0 +1,14 @@
+name = "skill-install-scan"
+version = "0.1.0"
+description = "After third-party skills, plugins or agent files are installed, asks the agent to scan them for soft injection before use; the user's own and kura's own are skipped"
+category = "security"
+keywords = ["hooks", "security", "skills", "plugins", "supply-chain"]
+license = "MIT"
+
+# Advisory: only adds context (a scan request); never blocks.
+[[hook]]
+event = "PostToolUse"
+matcher = "Bash|Write|Edit|MultiEdit"
+script = "skill_install_scan.py"
+gate = "advisory"
+timeout = 10

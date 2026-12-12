@@ -1,0 +1,17 @@
+{
+  "name": "precompact-handoff",
+  "version": "0.1.0",
+  "description": "Adds a Handoff Context section to every compaction summary so a fresh session can resume: plan checkpoint, blockers, pending decisions, transient execution state",
+  "author": {
+    "name": "charliie-dev"
+  },
+  "homepage": "https://github.com/charliie-dev/kura/tree/main/plugins/precompact-handoff",
+  "repository": "https://github.com/charliie-dev/kura",
+  "license": "MIT",
+  "keywords": [
+    "compact",
+    "handoff",
+    "context",
+    "hook"
+  ]
+}

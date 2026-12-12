@@ -1,0 +1,14 @@
+name = "skill-description-gate"
+version = "0.1.0"
+description = "Quality gate for SKILL.md descriptions: hard minimum length, soft advice on trigger wording and exclusions, sent back to the agent on save"
+category = "development"
+keywords = ["hooks", "skills", "description", "lint"]
+license = "MIT"
+
+# Advisory: feedback after a write (exit 2 returns it to the agent); an unreadable payload passes.
+[[hook]]
+event = "PostToolUse"
+matcher = "Write|Edit|MultiEdit"
+script = "skill_description_gate.py"
+gate = "advisory"
+timeout = 10

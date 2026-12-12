@@ -1,0 +1,14 @@
+name = "read-image-shrink"
+version = "0.1.0"
+description = "Shrinks large images to a 1568px long edge (JPEG) before the Read tool loads them, so transcripts stay small; macOS sips, a no-op elsewhere"
+category = "development"
+keywords = ["hooks", "images", "transcript", "macos"]
+license = "MIT"
+
+# Advisory: any doubt or failure reads the original image; without macOS `sips` it does nothing.
+[[hook]]
+event = "PreToolUse"
+matcher = "Read"
+script = "read_image_shrink.py"
+gate = "advisory"
+timeout = 30

@@ -1,0 +1,18 @@
+{
+  "name": "skill-install-scan",
+  "version": "0.1.0",
+  "description": "After third-party skills, plugins or agent files are installed, asks the agent to scan them for soft injection before use; the user's own and kura's own are skipped",
+  "author": {
+    "name": "charliie-dev"
+  },
+  "homepage": "https://github.com/charliie-dev/kura/tree/main/plugins/skill-install-scan",
+  "repository": "https://github.com/charliie-dev/kura",
+  "license": "MIT",
+  "keywords": [
+    "hooks",
+    "security",
+    "skills",
+    "plugins",
+    "supply-chain"
+  ]
+}

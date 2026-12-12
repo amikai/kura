@@ -1,0 +1,11 @@
+name = "session-limit-nudge"
+version = "0.1.0"
+description = "Warns once per session and 5-hour window when subscription usage passes a threshold (default 90%), from the rate-limit cache a statusline writes"
+category = "productivity"
+keywords = ["usage", "rate-limit", "nudge", "hook"]
+license = "MIT"
+
+[[hook]]
+event = "PostToolUse"
+script = "session_limit_nudge.py"
+timeout = 5

@@ -1,0 +1,13 @@
+name = "cd-cwd-nudge"
+version = "0.1.0"
+description = "Reminds the agent that the Bash tool's cwd persists across calls when it runs a relative `cd`"
+category = "development"
+keywords = ["hooks", "bash", "cwd", "nudge"]
+license = "MIT"
+
+# Advisory: adds context on a relative `cd subdir`; never blocks.
+[[hook]]
+event = "PreToolUse"
+matcher = "Bash"
+script = "cd_cwd_nudge.py"
+timeout = 5

@@ -26,6 +26,58 @@
       "category": "productivity"
     },
     {
+      "name": "always-on-size-gate",
+      "source": "./plugins/always-on-size-gate",
+      "version": "0.1.0",
+      "description": "Security gate: blocks Write/Edit/MultiEdit that grow always-on rule files (CLAUDE.md, rules/common, rules/external) past their size caps; shrinking edits always pass",
+      "author": {
+        "name": "charliie-dev"
+      },
+      "license": "MIT",
+      "keywords": [
+        "security",
+        "claude-md",
+        "rules",
+        "size",
+        "hook"
+      ],
+      "category": "security"
+    },
+    {
+      "name": "api-error-auto-continue",
+      "source": "./plugins/api-error-auto-continue",
+      "version": "0.1.0",
+      "description": "Retries after transient API errors (server_error, overloaded, stream cut, upstream 429) by typing a continue prompt into the Rex pane through the user's Rex agent_auto_continue action",
+      "author": {
+        "name": "charliie-dev"
+      },
+      "license": "MIT",
+      "keywords": [
+        "api-error",
+        "retry",
+        "rex",
+        "hook"
+      ],
+      "category": "productivity"
+    },
+    {
+      "name": "cd-cwd-nudge",
+      "source": "./plugins/cd-cwd-nudge",
+      "version": "0.1.0",
+      "description": "Reminds the agent that the Bash tool's cwd persists across calls when it runs a relative `cd`",
+      "author": {
+        "name": "charliie-dev"
+      },
+      "license": "MIT",
+      "keywords": [
+        "hooks",
+        "bash",
+        "cwd",
+        "nudge"
+      ],
+      "category": "development"
+    },
+    {
       "name": "cloud-model-update",
       "source": "./plugins/cloud-model-update",
       "version": "0.1.0",
@@ -42,6 +94,23 @@
         "skill"
       ],
       "category": "productivity"
+    },
+    {
+      "name": "code-search-root-gate",
+      "source": "./plugins/code-search-root-gate",
+      "version": "0.1.0",
+      "description": "Advisory gate: denies unbounded recursive searches of giant roots (/, ~, ~/.claude history) and inline Python scans of session history, and bare recursive grep",
+      "author": {
+        "name": "charliie-dev"
+      },
+      "license": "MIT",
+      "keywords": [
+        "search",
+        "grep",
+        "history",
+        "hook"
+      ],
+      "category": "workflow"
     },
     {
       "name": "compose-lint",
@@ -129,6 +198,126 @@
         "skill"
       ],
       "category": "development"
+    },
+    {
+      "name": "model-drift-watch",
+      "source": "./plugins/model-drift-watch",
+      "version": "0.1.0",
+      "description": "Tells you the first time a new model ID answers in a session, so an opus or sonnet alias that moved to a new version prompts a look at model routing",
+      "author": {
+        "name": "charliie-dev"
+      },
+      "license": "MIT",
+      "keywords": [
+        "model",
+        "drift",
+        "hook"
+      ],
+      "category": "productivity"
+    },
+    {
+      "name": "model-routing-gate",
+      "source": "./plugins/model-routing-gate",
+      "version": "0.1.0",
+      "description": "Advisory gate: subagent and Workflow agent() calls must name a model; fable and fork need an explicit reason marker in the description",
+      "author": {
+        "name": "charliie-dev"
+      },
+      "license": "MIT",
+      "keywords": [
+        "model",
+        "routing",
+        "subagent",
+        "workflow",
+        "hook"
+      ],
+      "category": "workflow"
+    },
+    {
+      "name": "precompact-handoff",
+      "source": "./plugins/precompact-handoff",
+      "version": "0.1.0",
+      "description": "Adds a Handoff Context section to every compaction summary so a fresh session can resume: plan checkpoint, blockers, pending decisions, transient execution state",
+      "author": {
+        "name": "charliie-dev"
+      },
+      "license": "MIT",
+      "keywords": [
+        "compact",
+        "handoff",
+        "context",
+        "hook"
+      ],
+      "category": "productivity"
+    },
+    {
+      "name": "read-image-shrink",
+      "source": "./plugins/read-image-shrink",
+      "version": "0.1.0",
+      "description": "Shrinks large images to a 1568px long edge (JPEG) before the Read tool loads them, so transcripts stay small; macOS sips, a no-op elsewhere",
+      "author": {
+        "name": "charliie-dev"
+      },
+      "license": "MIT",
+      "keywords": [
+        "hooks",
+        "images",
+        "transcript",
+        "macos"
+      ],
+      "category": "development"
+    },
+    {
+      "name": "session-limit-nudge",
+      "source": "./plugins/session-limit-nudge",
+      "version": "0.1.0",
+      "description": "Warns once per session and 5-hour window when subscription usage passes a threshold (default 90%), from the rate-limit cache a statusline writes",
+      "author": {
+        "name": "charliie-dev"
+      },
+      "license": "MIT",
+      "keywords": [
+        "usage",
+        "rate-limit",
+        "nudge",
+        "hook"
+      ],
+      "category": "productivity"
+    },
+    {
+      "name": "skill-description-gate",
+      "source": "./plugins/skill-description-gate",
+      "version": "0.1.0",
+      "description": "Quality gate for SKILL.md descriptions: hard minimum length, soft advice on trigger wording and exclusions, sent back to the agent on save",
+      "author": {
+        "name": "charliie-dev"
+      },
+      "license": "MIT",
+      "keywords": [
+        "hooks",
+        "skills",
+        "description",
+        "lint"
+      ],
+      "category": "development"
+    },
+    {
+      "name": "skill-install-scan",
+      "source": "./plugins/skill-install-scan",
+      "version": "0.1.0",
+      "description": "After third-party skills, plugins or agent files are installed, asks the agent to scan them for soft injection before use; the user's own and kura's own are skipped",
+      "author": {
+        "name": "charliie-dev"
+      },
+      "license": "MIT",
+      "keywords": [
+        "hooks",
+        "security",
+        "skills",
+        "plugins",
+        "supply-chain"
+      ],
+      "category": "security"
     }
   ]
 }

@@ -1,0 +1,13 @@
+name = "model-routing-gate"
+version = "0.1.0"
+description = "Advisory gate: subagent and Workflow agent() calls must name a model; fable and fork need an explicit reason marker in the description"
+category = "workflow"
+keywords = ["model", "routing", "subagent", "workflow", "hook"]
+license = "MIT"
+
+[[hook]]
+event = "PreToolUse"
+matcher = "Agent|Task|Workflow"
+script = "model_routing_gate.py"
+gate = "advisory"
+timeout = 10

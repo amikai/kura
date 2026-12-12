@@ -1,0 +1,34 @@
+name = "api-error-auto-continue"
+version = "0.1.0"
+description = "Retries after transient API errors (server_error, overloaded, stream cut, upstream 429) by typing a continue prompt into the Rex pane through the user's Rex agent_auto_continue action"
+category = "productivity"
+keywords = ["api-error", "retry", "rex", "hook"]
+license = "MIT"
+
+# A prompt reached the session: disarms a pending send.
+[[hook]]
+event = "UserPromptSubmit"
+script = "api_error_auto_continue.py"
+args = ["prompt"]
+timeout = 10
+
+# The session ended: drops the marker and resets Rex's count.
+[[hook]]
+event = "SessionEnd"
+script = "api_error_auto_continue.py"
+args = ["end"]
+timeout = 30
+
+# Classifies the failure and asks Rex to schedule a continue.
+[[hook]]
+event = "StopFailure"
+script = "api_error_auto_continue.py"
+args = ["failure"]
+timeout = 30
+
+# A normal turn end: drops the marker and resets Rex's count.
+[[hook]]
+event = "Stop"
+script = "api_error_auto_continue.py"
+args = ["stop"]
+timeout = 30

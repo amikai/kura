@@ -1,0 +1,17 @@
+{
+  "name": "session-limit-nudge",
+  "version": "0.1.0",
+  "description": "Warns once per session and 5-hour window when subscription usage passes a threshold (default 90%), from the rate-limit cache a statusline writes",
+  "author": {
+    "name": "charliie-dev"
+  },
+  "homepage": "https://github.com/charliie-dev/kura/tree/main/plugins/session-limit-nudge",
+  "repository": "https://github.com/charliie-dev/kura",
+  "license": "MIT",
+  "keywords": [
+    "usage",
+    "rate-limit",
+    "nudge",
+    "hook"
+  ]
+}

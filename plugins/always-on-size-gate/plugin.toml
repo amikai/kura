@@ -1,0 +1,13 @@
+name = "always-on-size-gate"
+version = "0.1.0"
+description = "Security gate: blocks Write/Edit/MultiEdit that grow always-on rule files (CLAUDE.md, rules/common, rules/external) past their size caps; shrinking edits always pass"
+category = "security"
+keywords = ["security", "claude-md", "rules", "size", "hook"]
+license = "MIT"
+
+[[hook]]
+event = "PreToolUse"
+matcher = "Write|Edit|MultiEdit"
+script = "always_on_size_gate.py"
+gate = "security"
+timeout = 10

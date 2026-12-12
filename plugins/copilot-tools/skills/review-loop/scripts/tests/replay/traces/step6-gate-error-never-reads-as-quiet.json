@@ -1,0 +1,22 @@
+{
+  "id": "step6-gate-error-never-reads-as-quiet",
+  "source": "Operating rule 3 at the one place it matters most: a failed read must never feed the termination gate, and must never be read as 'pending' or 'green' either. terminate-gate.sh gives every read failure its own GATE_ERROR source=<state|poll|live-head|ci-gate|sweep|review-head> line and SKILL.md Step 6 routes it to diagnose-and-retry, never to a termination on the value held before. This trace makes the point adversarially: every OTHER input here is the clean-terminate shape (poll quiet, CI green, nothing unresolved, heads agree), so a gate that let a failed read fall through to its default would terminate the loop on it. The decision must be GATE_ERROR regardless of how clean everything around the failure looks.",
+  "decision": "step6_termination_gate",
+  "input": {
+    "read_error": "sweep",
+    "round": 7,
+    "round_cap": 40,
+    "poll": "quiet",
+    "ci": "green",
+    "unresolved": 0,
+    "foreign": 0,
+    "foreign_human": 0,
+    "sweep_incomplete": false,
+    "head_live": "sha-head",
+    "head_reviewed": "sha-head"
+  },
+  "expected": {
+    "decision": "GATE_ERROR",
+    "source": "sweep"
+  }
+}

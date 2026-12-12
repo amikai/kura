@@ -1,0 +1,22 @@
+{
+  "id": "step6-review-overview-read-error-never-converges",
+  "source": "A failed review-overview.sh read is a gate error, never a zero Previously missed count: with every other input clean and the live head reviewed, the gate still refuses to terminate.",
+  "decision": "step6_termination_gate",
+  "input": {
+    "round": 3,
+    "round_cap": 40,
+    "poll": "quiet",
+    "ci": "green",
+    "unresolved": 0,
+    "foreign": 0,
+    "foreign_human": 0,
+    "sweep_incomplete": false,
+    "head_live": "sha-live",
+    "head_reviewed": "sha-live",
+    "read_error": {"stage": "review-overview"}
+  },
+  "expected": {
+    "decision": "GATE_ERROR",
+    "source": "review-overview"
+  }
+}

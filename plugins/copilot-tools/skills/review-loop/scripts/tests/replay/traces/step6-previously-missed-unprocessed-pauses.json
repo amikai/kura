@@ -1,0 +1,23 @@
+{
+  "id": "step6-previously-missed-unprocessed-pauses",
+  "source": "A Copilot overview of the live head mentions Previously missed, but its review is not in processed_reviews: init-round.sh hydrated only reviews that own an unresolved thread, and this review's threads were resolved before the loop started. Its inline comments have no ledger rows, so Step 6 cannot seed it with no comments. terminate-gate.sh reports a separate reason, and Step 6 pauses.",
+  "decision": "step6_termination_gate",
+  "input": {
+    "round": 2,
+    "round_cap": 40,
+    "poll": "quiet",
+    "ci": "green",
+    "unresolved": 0,
+    "foreign": 0,
+    "foreign_human": 0,
+    "sweep_incomplete": false,
+    "head_live": "sha-live",
+    "head_reviewed": "sha-live",
+    "previously_missed": 1,
+    "previously_missed_unprocessed": true
+  },
+  "expected": {
+    "decision": "NOT_CONVERGED",
+    "reason": "previously_missed_unprocessed"
+  }
+}

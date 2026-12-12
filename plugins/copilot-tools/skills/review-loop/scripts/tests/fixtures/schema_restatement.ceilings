@@ -1,0 +1,28 @@
+# How much of references/state.schema.json each document copies back out, as distinct 10-word
+# runs shared with the schema's own `description` strings. Checked by doc-restatement-contract.bats
+# via lib/doc_restatement_check.py, whose docstring explains the window and why this is a ratchet
+# rather than a ceiling of zero.
+#
+# SKILL.md declares the schema "the single source of truth for every field's shape and semantics".
+# These numbers are the distance between that claim and the doc set as it actually stands. They are
+# the counts measured when the check landed, not targets.
+#
+# Falling is free and needs no note. RAISING one is an explicit act: say in the same change what
+# was copied out and why a pointer would not do. This file carries the NUMBERS; it does not
+# define WHICH documents are measured -- that set is derived from disk by the checker's
+# DOC_SET_GLOBS, so a covered document with no row here is an error just as loudly as a row here
+# with no document. A file named here that is not on disk is an error,
+# not a skip -- a ceiling for a missing file measures nothing and reports green.
+#
+# Paths are relative to the repository root.
+README.md	0
+plugins/copilot-tools/README.md	0
+plugins/copilot-tools/agents/loop-summarizer.md	0
+plugins/copilot-tools/agents/review-analyst.md	2
+plugins/copilot-tools/agents/review-challenger.md	0
+plugins/copilot-tools/commands/review-loop.md	0
+plugins/copilot-tools/skills/review-loop/SKILL.md	1
+plugins/copilot-tools/skills/review-loop/references/closeout-matrix.md	0
+plugins/copilot-tools/skills/review-loop/references/incidents.md	0
+plugins/copilot-tools/skills/review-loop/references/writer-registry.md	0
+plugins/copilot-tools/skills/review-loop/references/writing-style.md	0

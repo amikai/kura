@@ -1,0 +1,16 @@
+name = "copilot-tools"
+version = "0.5.112"
+description = "Tools for working with GitHub Copilot's PR review. /copilot-tools:review-loop observes ruleset-triggered Copilot and GitHub Advanced Security reviews through specialized subagents, verifies every published finding, applies accepted fixes, and converges when no new comments remain, no Copilot overview of the head mentions Previously missed, CI is green, all threads are resolved and GHAS is clear; it also stops, with a summary, at its round cap, its no-progress guard, or a user interrupt."
+category = "development"
+keywords = ["copilot", "github", "pr-review", "code-review", "review-loop", "github-advanced-security"]
+license = "MIT"
+
+# loop-guard.sh keeps the review-loop workflow's rules (no name/model on role dispatch, no GitHub
+# writes from leaf roles, push and replies only through close-round.sh while a loop is live). It
+# is not a security boundary and its header says it fails open on every path. Advisory gate.
+[[hook]]
+event = "PreToolUse"
+matcher = "Bash|Agent"
+script = "../skills/review-loop/scripts/loop-guard.sh"
+gate = "advisory"
+timeout = 5

@@ -1,0 +1,16 @@
+{
+  "id": "resume-extra-defer-priority",
+  "source": "SKILL.md resume checks: unresolved current-round defer remains the first work decision even when extra_commits work is present.",
+  "decision": "resume_extra_commits",
+  "input": {
+    "phase": "fixed",
+    "processed_reviews_present": true,
+    "current_round_ledger_rows": 1,
+    "unresolved_defer": true,
+    "unrecorded_commit": true,
+    "unchallenged_extra": true,
+    "refuted_extra_leaf_depths": [2],
+    "all_extras_proceeding": false
+  },
+  "expected": {"decision": "PAUSE_DEFER"}
+}

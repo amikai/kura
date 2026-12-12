@@ -1,0 +1,21 @@
+{
+  "id": "step6-sweep-incomplete-beats-the-counts",
+  "source": "terminate-gate.sh's sweep-fact ordering, the part issue #125 turned on. A SWEEP_INCOMPLETE line is checked BEFORE either count branch, not after, because a thread a live clerk sweep would have auto-resolved still reads as unresolved under --read-only, which never mutates: the incompleteness is IN the counts, not separate from them, so it is genuinely drift rather than fabrication and must win before a harsher label names a read that has an ordinary explanation. This trace gives the gate a read that satisfies BOTH branches -- an incompleteness line and a non-foreign unresolved count -- so it pins the order rather than either branch alone. #125's original defect was the opposite shape: an outcome whose discriminator compared a fresh read against a clerk-reported claim, which cannot fire on its own terms; the gate now partitions on the read's own mutually exclusive facts.",
+  "decision": "step6_termination_gate",
+  "input": {
+    "round": 7,
+    "round_cap": 40,
+    "poll": "quiet",
+    "ci": "green",
+    "unresolved": 2,
+    "foreign": 0,
+    "foreign_human": 0,
+    "sweep_incomplete": true,
+    "head_live": "sha-head",
+    "head_reviewed": "sha-head"
+  },
+  "expected": {
+    "decision": "NOT_CONVERGED",
+    "reason": "sweep_incomplete"
+  }
+}

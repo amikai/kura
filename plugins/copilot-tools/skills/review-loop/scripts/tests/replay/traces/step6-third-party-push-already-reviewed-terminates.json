@@ -1,0 +1,20 @@
+{
+  "id": "step6-third-party-push-already-reviewed-terminates",
+  "source": "The one case where dropping the state file's own head_sha from the gate's comparisons is OBSERVABLE, kept as a trace precisely because it is NOT outcome-equivalent to what Step 6 used to say. A third party pushed on top of what this round pushed, so the state file's head_sha names an earlier commit than the live head -- the old three-comparison gate advanced a round on that alone, and this trace previously asserted that. terminate-gate.sh makes two comparisons, not three, and this input now terminates. Deliberate, not drift: head_reviewed is the head of a review in processed_reviews -- the first, walking newest-first, whose commit_id equals the live head (PR #260) -- i.e. one this loop has already handled, so for it to equal the third party's commit the loop must have processed a review OF that commit -- the content has been reviewed and its comments closed out, and another round buys nothing. The case the old comparison was really protecting is the one where the third-party commit has NOT been reviewed, and step6-third-party-push-unreviewed-advances covers it: there head_reviewed != head_live fires on its own, with no head_sha needed. If a future change re-adds a state-head comparison, this trace is the one that should go red.",
+  "decision": "step6_termination_gate",
+  "input": {
+    "round": 7,
+    "round_cap": 40,
+    "poll": "quiet",
+    "ci": "green",
+    "unresolved": 0,
+    "foreign": 0,
+    "foreign_human": 0,
+    "sweep_incomplete": false,
+    "head_live": "sha-third-party-commit",
+    "head_reviewed": "sha-third-party-commit"
+  },
+  "expected": {
+    "decision": "TERMINATE_CONVERGED"
+  }
+}

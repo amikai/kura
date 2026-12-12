@@ -1,0 +1,18 @@
+{
+  "id": "step6-plain-no-progress-streak-terminates",
+  "source": "terminate-gate.sh's plain mode, the mode Step 6 Entry A actually calls after a clerk closes a content round. Its no-progress streak is the second stop it checks, after the round cap and before it polls. This outcome is unreachable from the --deep model: deep mode has no streak branch at all, so nothing in this harness covered a TERMINATE_NO_PROGRESS until this trace, even though SKILL.md's termination handoff routes it alongside TERMINATE_CONVERGED and TERMINATE_ROUND_CAP. Recorded from the script's block, not its header summary.",
+  "decision": "step6_plain_mode_stop_rules",
+  "input": {
+    "round": 9,
+    "round_cap": 40,
+    "no_progress_streak": 3,
+    "no_progress_limit": 3,
+    "poll": "quiet"
+  },
+  "expected": {
+    "decision": "TERMINATE_NO_PROGRESS",
+    "round": 9,
+    "streak": 3,
+    "limit": 3
+  }
+}

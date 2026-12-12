@@ -1,0 +1,12 @@
+{
+  "id": "step6-round-cap-beats-late-state-read-failure",
+  "source": "terminate-gate.sh checks round cap before the later processed_reviews state read",
+  "decision": "step6_termination_gate",
+  "input": {
+    "read_error": {"stage": "state@processed-reviews"},
+    "round": 40,
+    "round_cap": 40,
+    "poll": "invalid-but-unreached"
+  },
+  "expected": {"decision": "TERMINATE_ROUND_CAP", "round": 40, "cap": 40}
+}

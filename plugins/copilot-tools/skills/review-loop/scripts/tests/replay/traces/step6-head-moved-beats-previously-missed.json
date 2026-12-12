@@ -1,0 +1,23 @@
+{
+  "id": "step6-head-moved-beats-previously-missed",
+  "source": "The Previously missed overview count is read for the head the gate started on. A push landing before the final head re-read makes that count and its review ids stale, so terminate-gate.sh reports head_moved_during_gate and Step 6 re-enters Step 1 for the new head instead of seeding a round from the old head's findings.",
+  "decision": "step6_termination_gate",
+  "input": {
+    "round": 3,
+    "round_cap": 40,
+    "poll": "quiet",
+    "ci": "green",
+    "unresolved": 0,
+    "foreign": 0,
+    "foreign_human": 0,
+    "sweep_incomplete": false,
+    "head_live": "sha-live",
+    "head_reviewed": "sha-live",
+    "previously_missed": 2,
+    "head_live_now": "sha-pushed-during-gate"
+  },
+  "expected": {
+    "decision": "NOT_CONVERGED",
+    "reason": "head_moved_during_gate"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "id": "step4-second-refuted-same-item-pauses",
+  "source": "SKILL.md Step 4 pause point 3 / README.md loop diagram ('REFUTED (1st: you rework; 2nd: PAUSE)'), and the challenger-double-REFUTED counting rule stated in Step 4's 'Every commit goes to the challenger' subsection: count REFUTED entries in a row's challenger array that no later CONFIRMED commit has superseded; 'a second one for the same comment -> PAUSE, and a further one after Rework differently pauses again.' This trace is a direct construction from that rule at its threshold of two outstanding entries, not a recorded incident.",
+  "decision": "step4_challenger_route",
+  "input": {
+    "history": ["REFUTED", "REFUTED"]
+  },
+  "expected": {
+    "decision": "PAUSE_DOUBLE_REFUTED",
+    "outstanding_refuted": 2
+  }
+}

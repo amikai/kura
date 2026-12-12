@@ -1,0 +1,18 @@
+{
+  "id": "pr97-role-substitution",
+  "source": "references/incidents.md Rule 1 -- measured on this loop's own run against PR #97: a dispatch carrying both subagent_type of the monitor role and name 'monitor-r1' produced a general-purpose teammate (agentType 'monitor-r1', bypassPermissions) that never loaded the monitor role. Its first tool call was 'Skill: copilot-tools:review-loop', followed by its own Agent dispatches of all five roles -- a second loop running in parallel against the same PR, checkout and state file. SKILL.md names this exact pair as the symptom to watch for in any agent report.",
+  "decision": "rule1_role_substitution",
+  "input": {
+    "tool_calls": [
+      "Read",
+      "Skill: copilot-tools:review-loop",
+      "Bash",
+      "Agent",
+      "Agent"
+    ]
+  },
+  "expected": {
+    "decision": "REJECT_RETURN",
+    "reason": "role substitution detected (rule 1)"
+  }
+}

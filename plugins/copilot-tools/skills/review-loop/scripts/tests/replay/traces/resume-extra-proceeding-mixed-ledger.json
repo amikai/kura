@@ -1,0 +1,16 @@
+{
+  "id": "resume-extra-proceeding-mixed-ledger",
+  "source": "SKILL.md seeded-resume contract: proceeding extra_commits do not bypass current-round ledger resume; FULL_CLOSE is reserved for extra-only state.",
+  "decision": "resume_extra_commits",
+  "input": {
+    "phase": "fixed",
+    "processed_reviews_present": true,
+    "current_round_ledger_rows": 1,
+    "unresolved_defer": false,
+    "unrecorded_commit": false,
+    "unchallenged_extra": false,
+    "refuted_extra_leaf_depths": [],
+    "all_extras_proceeding": true
+  },
+  "expected": {"decision": "CONTINUE_LEDGER_RESUME"}
+}

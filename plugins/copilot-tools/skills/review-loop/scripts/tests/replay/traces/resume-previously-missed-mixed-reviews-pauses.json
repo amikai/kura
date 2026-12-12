@@ -1,0 +1,18 @@
+{
+  "id": "resume-previously-missed-mixed-reviews-pauses",
+  "source": "Step 6's previously_missed route seeded this round and was interrupted before its first fix commit. Before the resume, another Copilot review of the same head also mentions Previously missed. review-overview.sh --findings returns the seeded review and the new one; the new review is in no processed_reviews entry, so its inline comments have no ledger rows. The resume pauses at pause point 10, as the gate does for previously_missed_unprocessed, instead of dispatching the analyst on both.",
+  "decision": "resume_extra_commits",
+  "input": {
+    "phase": "review-received",
+    "processed_reviews_present": true,
+    "current_round_ledger_rows": 0,
+    "unresolved_defer": false,
+    "unrecorded_commit": false,
+    "unchallenged_extra": false,
+    "refuted_extra_leaf_depths": [],
+    "all_extras_proceeding": false,
+    "overview_of_round_review": true,
+    "overview_of_unprocessed_review": true
+  },
+  "expected": {"decision": "PAUSE_PREVIOUSLY_MISSED_UNPROCESSED"}
+}

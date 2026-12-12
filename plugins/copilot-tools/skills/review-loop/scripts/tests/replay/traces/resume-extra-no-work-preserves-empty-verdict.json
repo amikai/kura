@@ -1,0 +1,16 @@
+{
+  "id": "resume-extra-no-work-preserves-empty-verdict",
+  "source": "SKILL.md zero-ledger resume negative control: processed_reviews plus no ledger, extra, defer, or unattributed work retains the existing empty-verdict verification-only route.",
+  "decision": "resume_extra_commits",
+  "input": {
+    "phase": "review-received",
+    "processed_reviews_present": true,
+    "current_round_ledger_rows": 0,
+    "unresolved_defer": false,
+    "unrecorded_commit": false,
+    "unchallenged_extra": false,
+    "refuted_extra_leaf_depths": [],
+    "all_extras_proceeding": false
+  },
+  "expected": {"decision": "EMPTY_VERDICT_PATH"}
+}

@@ -1,0 +1,126 @@
+{
+  "schema": 4,
+  "owner": "charliie-dev",
+  "repo": "meta",
+  "pr": 107,
+  "baseline": 4784360000,
+  "round": 7,
+  "phase": "round-closed",
+  "processed_reviews": [
+    {
+      "round": 1,
+      "review_ids": [
+        4784346500
+      ],
+      "new_comment_count": 3,
+      "contract_line_delta": 30,
+      "comments_per_review": 3.0
+    },
+    {
+      "round": 7,
+      "review_ids": [
+        4784360000
+      ],
+      "new_comment_count": 0,
+      "contract_line_delta": 0,
+      "comments_per_review": 0.0
+    }
+  ],
+  "head_sha": "7777777777777777777777777777777777777777",
+  "loop_start_head": "0000000000000000000000000000000000000000",
+  "session_head": "7777777777777777777777777777777777777777",
+  "run_id": "17099999999",
+  "push_base": "8888888888888888888888888888888888888888",
+  "push_stack": [
+    "7777777777777777777777777777777777777777"
+  ],
+  "ledger": [
+    {
+      "comment_id": 9001,
+      "review_id": 4784346500,
+      "round": 1,
+      "source": "copilot",
+      "verdict": "accept",
+      "rationale": "A dead branch left after a rename.",
+      "evidence": [
+        "lib.sh:40"
+      ],
+      "reply_draft": "Fixed in 7777777777777777777777777777777777777777.",
+      "fix_hint": "Remove the dead branch.",
+      "commits": [
+        "7777777777777777777777777777777777777777"
+      ],
+      "challenger": [
+        {
+          "commit": "7777777777777777777777777777777777777777",
+          "verdict": "CONFIRMED",
+          "failure_scenario": null,
+          "notes": null
+        }
+      ],
+      "reply_posted": true,
+      "resolved": true,
+      "user_decision": null,
+      "risk_override": null
+    },
+    {
+      "comment_id": 9002,
+      "review_id": 4784346500,
+      "round": 1,
+      "source": "copilot",
+      "verdict": "followup",
+      "rationale": "Valid, but scoped to a state this repo never observes live.",
+      "evidence": [
+        "record-challenger.sh:200"
+      ],
+      "reply_draft": "Tracked as a follow-up.",
+      "issue_draft": {
+        "title": "review-loop: guard an unreachable state in record-challenger.sh",
+        "body": "See comment 9002 on PR #107 round 1 for the finding."
+      },
+      "issue_url": "https://github.com/charliie-dev/meta/issues/140",
+      "reply_posted": true,
+      "resolved": true
+    },
+    {
+      "comment_id": 9003,
+      "review_id": 4784346500,
+      "round": 1,
+      "source": "ghas",
+      "verdict": "accept",
+      "rationale": "A double-REFUTED rework the user chose to accept the risk on.",
+      "evidence": [
+        "push-round.sh:200"
+      ],
+      "reply_draft": "Accepted with recorded risk; see risk_override.",
+      "fix_hint": "Guard the edge case in push-round.sh.",
+      "commits": [
+        "aaaa111111111111111111111111111111111111",
+        "bbbb222222222222222222222222222222222222"
+      ],
+      "challenger": [
+        {
+          "commit": "aaaa111111111111111111111111111111111111",
+          "verdict": "REFUTED",
+          "failure_scenario": "force-push race",
+          "notes": null
+        },
+        {
+          "commit": "bbbb222222222222222222222222222222222222",
+          "verdict": "REFUTED",
+          "failure_scenario": "same race, narrower window",
+          "notes": null
+        }
+      ],
+      "reply_posted": true,
+      "resolved": true,
+      "user_decision": null,
+      "risk_override": [
+        "aaaa111111111111111111111111111111111111",
+        "bbbb222222222222222222222222222222222222"
+      ]
+    }
+  ],
+  "extra_commits": [],
+  "updated_at": "2026-08-02T12:05:00Z"
+}

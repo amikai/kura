@@ -1,0 +1,16 @@
+{
+  "id": "step6-plain-quiet-poll-awaits-the-monitor",
+  "source": "The same quiet poll means opposite things in the two modes, and that is the point of recording it. In plain mode NO_NEW_REVIEW ends the call with NOT_CONVERGED reason=await_monitor, which sends the reader back to Step 1; in --deep mode the same branch is a deliberate no-op (`NO_NEW_REVIEW) : ;;`) that falls through to the live-head, CI and sweep checks. terminate-gate.sh's own header explains why Entry B must not use plain mode: run there it would answer await_monitor and the --deep call that path exists to make would never happen. A model with only the deep half cannot express that difference.",
+  "decision": "step6_plain_mode_stop_rules",
+  "input": {
+    "round": 4,
+    "round_cap": 40,
+    "no_progress_streak": 1,
+    "no_progress_limit": 3,
+    "poll": "quiet"
+  },
+  "expected": {
+    "decision": "NOT_CONVERGED",
+    "reason": "await_monitor"
+  }
+}

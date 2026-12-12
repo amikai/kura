@@ -1,0 +1,22 @@
+{
+  "id": "step6-push-during-the-gate-blocks-termination",
+  "source": "Issue #118's other half, and the half construction cannot close. Every read the gate takes is clean and head_reviewed equals head_live -- but head_live was read at the TOP of --deep mode, and head_reviewed is the review's own commit_id, a historical value no later push moves. So a push landing during the gate's own network work (ci-gate's poll budget, the sweep, review-head) leaves BOTH sides of that comparison at their pre-push values: they match, and the gate would report convergence against a sha that is no longer the head. terminate-gate.sh re-reads the head immediately before the decision and requires it not to have moved, emitting NOT_CONVERGED reason=head_moved_during_gate when it has -- deliberately a distinct reason from head_unreviewed, whose cause differs (there the reviewed and live heads genuinely disagree; here the earlier comparison rested on two stale values). This trace is the one that should go red if that re-read is ever dropped, since without it the same input replays as TERMINATE_CONVERGED. head_live_now defaults to head_live in the router, so every trace recorded before this branch existed still replays as 'the head did not move' rather than being silently re-blessed.",
+  "decision": "step6_termination_gate",
+  "input": {
+    "round": 3,
+    "round_cap": 40,
+    "poll": "quiet",
+    "ci": "green",
+    "unresolved": 0,
+    "foreign": 0,
+    "foreign_human": 0,
+    "sweep_incomplete": false,
+    "head_reviewed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "head_live": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "head_live_now": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "expected": {
+    "decision": "NOT_CONVERGED",
+    "reason": "head_moved_during_gate"
+  }
+}

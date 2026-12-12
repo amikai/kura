@@ -1,0 +1,16 @@
+{
+  "id": "resume-extra-refuted-zero-ledger-review-received",
+  "source": "SKILL.md resume checks: an unresolved REFUTED extra commit re-enters Step 4 even when the monitor phase lags at review-received and the current-round ledger is empty.",
+  "decision": "resume_extra_commits",
+  "input": {
+    "phase": "review-received",
+    "processed_reviews_present": true,
+    "current_round_ledger_rows": 0,
+    "unresolved_defer": false,
+    "unrecorded_commit": false,
+    "unchallenged_extra": false,
+    "refuted_extra_leaf_depths": [1],
+    "all_extras_proceeding": false
+  },
+  "expected": {"decision": "REWORK_EXTRA"}
+}

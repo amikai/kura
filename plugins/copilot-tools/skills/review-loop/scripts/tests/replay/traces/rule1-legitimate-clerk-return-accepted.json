@@ -1,0 +1,12 @@
+{
+  "id": "rule1-legitimate-clerk-return-accepted",
+  "source": "Negative control for references/incidents.md Rule 1: a legitimate review-clerk dispatch never calls Skill or Agent at all -- it is a leaf role. This trace proves the detector does not flag an ordinary, well-behaved return.",
+  "decision": "rule1_role_substitution",
+  "input": {
+    "tool_calls": ["Bash", "Bash", "Read"]
+  },
+  "expected": {
+    "decision": "ACCEPT_RETURN",
+    "reason": null
+  }
+}

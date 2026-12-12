@@ -32,6 +32,22 @@ pi (skills only for now; one package for the whole repo, filter in settings):
 pi install git:github.com/charliie-dev/kura
 ```
 
+### Subagents
+
+Claude Code and Grok Build load a plugin's `agents/*.md` with the plugin. Codex plugins cannot
+ship agents and pi has no native subagents, so the build also writes per-agent copies that you
+install from a checkout of this repo:
+
+```sh
+mise run install:codex-agents   # -> ${CODEX_HOME:-~/.codex}/agents/*.toml
+mise run install:pi-agents      # -> ${PI_CODING_AGENT_DIR:-~/.pi/agent}/agents/*.md
+```
+
+pi needs a subagent extension to use them (for example pi's `examples/extensions/subagent`); kura
+does not ship one. Neither copy carries Claude Code's `model`, `effort` or tool restrictions:
+Codex agents inherit the parent's model and sandbox, pi agents get the mapped built-in tools.
+Agents that preload skills in Claude Code are told to load them instead.
+
 ## Layout
 
 ```

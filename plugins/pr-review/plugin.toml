@@ -1,0 +1,16 @@
+name = "pr-review"
+version = "0.1.0"
+description = "Multi-seat pull request review: pr-review and review-method skills, reviewer subagents (code, Python, TypeScript, security, spec compliance) and a gate that keeps final review reports writable only through the projection script"
+category = "development"
+keywords = ["pr", "review", "code-review", "security", "subagent", "skill", "hook"]
+license = "MIT"
+
+# Final reports and audit files are written only by pr-review-report-projection.py; agents write
+# validated drafts at fixed paths. Security gate: the header calls itself a security gate and
+# denies when a report path cannot be resolved.
+[[hook]]
+event = "PreToolUse"
+matcher = "Write|Edit|MultiEdit"
+script = "pr_review_report_write_gate.py"
+gate = "security"
+timeout = 10

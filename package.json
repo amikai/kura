@@ -14,7 +14,8 @@
       "./plugins/compose-lint/skills",
       "./plugins/gate-authoring/skills",
       "./plugins/handoff/skills",
-      "./plugins/imp/skills"
+      "./plugins/imp/skills",
+      "./plugins/pr-review/skills"
     ]
   }
 }

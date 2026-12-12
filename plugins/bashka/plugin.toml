@@ -1,0 +1,35 @@
+name = "bashka"
+version = "0.1.0"
+description = "Bashka guard for Bash calls: denies visible network-to-shell installer forms (to be retried through the fixed bashka runner), sandbox-incompatible /tmp, fd and git forms, unchecked test exit statuses and disabled commit signing; steers failed signing to the user"
+category = "security"
+keywords = ["bashka", "installer", "curl-pipe-bash", "sandbox", "signing", "hook", "security"]
+license = "MIT"
+# tree-sitter and tree-sitter-bash for the PreToolUse parser; install once with
+# `python3 -IS <plugin>/hooks/_kura_run.py --setup-pydeps`.
+pydeps = "tree-sitter"
+
+# Denies network-to-shell forms and sandbox/policy violations; fails closed (core crash, missing
+# pydeps or missing parser all block).
+[[hook]]
+event = "PreToolUse"
+matcher = "Bash"
+script = "pre_tool_use.py"
+gate = "security"
+pydeps = true
+timeout = 10
+
+# Steers a failed commit/tag signing to the user (Claude: a failed Bash call).
+[[hook]]
+event = "PostToolUseFailure"
+matcher = "Bash"
+script = "post_tool_use_failure.py"
+timeout = 5
+
+# Grok reports a non-zero shell exit as PostToolUse (toolResult.exit_code); Claude would run this
+# on every successful call, so it is Grok only.
+[[hook]]
+event = "PostToolUse"
+matcher = "Bash"
+script = "post_tool_use_failure.py"
+agents = ["grok"]
+timeout = 5

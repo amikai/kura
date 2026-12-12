@@ -5,6 +5,15 @@ python = "3.13"
 # pr-review's report projection declares markdown-it-py inline and runs under `uv run --script`;
 # its test re-executes itself under uv when the interpreter lacks the package.
 uv = "latest"
+# The bashka plugin's tests run this pinned release against its fixed policy (the tests check the
+# binary's SHA256 per platform). Linux takes the static musl build the hashes were taken from.
+[tools."github:dmtrKovalenko/bashka"]
+version = "0.12.0"
+[tools."github:dmtrKovalenko/bashka".platforms]
+macos-arm64 = { asset_pattern = "bashka-aarch64-apple-darwin" }
+macos-x64 = { asset_pattern = "bashka-x86_64-apple-darwin" }
+linux-arm64 = { asset_pattern = "bashka-aarch64-unknown-linux-musl" }
+linux-x64 = { asset_pattern = "bashka-x86_64-unknown-linux-musl" }
 
 [tasks.build]
 description = "Generate plugin manifests, hooks.json, the marketplace and the pi package from plugin.toml"

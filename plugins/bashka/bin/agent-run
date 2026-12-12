@@ -1,0 +1,59 @@
+#!/usr/bin/env -S python3 -IS
+"""Fixed native Bashka invocation; arguments belong only to the installer."""
+
+import os
+import shutil
+import sys
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+DATA_HOME = os.environ.get("XDG_DATA_HOME") or os.path.join(
+    os.path.expanduser("~"), ".local", "share"
+)
+# Installed by mise (`github:dmtrKovalenko/bashka`); no PATH, mise or fallback lookup.
+BINARY = os.path.join(
+    DATA_HOME, "mise", "installs", "github-dmtr-kovalenko-bashka", "latest", "bashka"
+)
+POLICY = os.path.join(HERE, "agent-policy.toml")
+STARTUP = {"BASH_ENV", "ENV", "BASHOPTS", "SHELLOPTS", "CDPATH", "GLOBIGNORE"}
+
+
+def bash_bin():
+    """Directory of the `bash` on PATH, symlinks resolved; None when there is none."""
+    found = shutil.which("bash")
+    if found is None:
+        return None
+    resolved = os.path.realpath(found)
+    # A shim that resolves to another program (mise, busybox) is not a bash directory.
+    return os.path.dirname(resolved if os.path.basename(resolved) == "bash" else found)
+
+
+def environment(inherited, bash_dir):
+    clean = {
+        key: value
+        for key, value in inherited.items()
+        if key not in STARTUP
+        and not key.startswith(("BASHFLAGS_", "BASH_FUNC_", "DYLD_", "LD_"))
+    }
+    clean["PATH"] = bash_dir + os.pathsep + clean.get("PATH", "/usr/bin:/bin")
+    clean["BASHFLAGS_REAL_PATH"] = clean["PATH"]
+    return clean
+
+
+def main():
+    bash_dir = bash_bin()
+    if bash_dir is None:
+        print("Bashka entry found no bash on PATH; no shell fallback.", file=sys.stderr)
+        return 1
+    argv = [BINARY, "--non-interactive", "--config", POLICY, "--", "--", *sys.argv[1:]]
+    try:
+        os.execve(BINARY, argv, environment(os.environ, bash_dir))
+    except OSError:
+        print(
+            "Bashka entry could not execute the installed binary; no shell fallback.",
+            file=sys.stderr,
+        )
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

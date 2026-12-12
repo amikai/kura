@@ -1,0 +1,28 @@
+{
+  "name": "kura",
+  "owner": {
+    "name": "charliie-dev"
+  },
+  "metadata": {
+    "description": "Atomic agent-harness plugins (skills and hooks) for Claude Code, Codex, Grok Build and pi"
+  },
+  "plugins": [
+    {
+      "name": "dotenv-read-gate",
+      "source": "./plugins/dotenv-read-gate",
+      "version": "0.1.0",
+      "description": "Security gate: blocks printing .env-style secret files through Read or Bash; listing key names and grepping non-secret keys still pass",
+      "author": {
+        "name": "charliie-dev"
+      },
+      "license": "MIT",
+      "keywords": [
+        "security",
+        "dotenv",
+        "secrets",
+        "hook"
+      ],
+      "category": "security"
+    }
+  ]
+}

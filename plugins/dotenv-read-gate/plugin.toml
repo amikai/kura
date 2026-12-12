@@ -1,0 +1,13 @@
+name = "dotenv-read-gate"
+version = "0.1.0"
+description = "Security gate: blocks printing .env-style secret files through Read or Bash; listing key names and grepping non-secret keys still pass"
+category = "security"
+keywords = ["security", "dotenv", "secrets", "hook"]
+license = "MIT"
+
+[[hook]]
+event = "PreToolUse"
+matcher = "Read|Bash"
+script = "dotenv_read_gate.py"
+gate = "security"
+timeout = 10

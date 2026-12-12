@@ -1,0 +1,13 @@
+{
+  "name": "kura",
+  "private": true,
+  "description": "kura skills for pi (hooks and agents are not bridged yet)",
+  "keywords": [
+    "pi-package"
+  ],
+  "license": "MIT",
+  "repository": "https://github.com/charliie-dev/kura",
+  "pi": {
+    "skills": []
+  }
+}

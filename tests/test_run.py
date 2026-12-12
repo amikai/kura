@@ -147,17 +147,78 @@ class FakeCores(unittest.TestCase):
         self.assertEqual(name, "Edit")
         self.assertEqual(tool_input["file_path"], "/a.py")
 
+    def codex_patch(self, patch: str) -> dict:
+        return {"hook_event_name": "PreToolUse", "session_id": "s", "cwd": str(self.dir), "tool_name": "apply_patch", "tool_input": {"command": patch}}
+
     def test_codex_apply_patch_runs_per_file(self):
+        (self.dir / "a.py").write_text("x\n")
         deny_secret = self.core(
             "p = json.load(sys.stdin)\n"
             "if p['tool_input']['file_path'].endswith('secret.txt'):\n"
             "    print('no', file=sys.stderr); sys.exit(2)\n"
         )
         patch = "*** Begin Patch\n*** Update File: a.py\n@@\n-x\n+y\n*** Add File: secret.txt\n+z\n*** End Patch\n"
-        p = {"hook_event_name": "PreToolUse", "session_id": "s", "cwd": "/tmp", "tool_name": "apply_patch", "tool_input": {"command": patch}}
-        self.assertEqual(decision(run(deny_secret, p, CODEX)), "deny")
-        p["tool_input"] = {"command": patch.replace("secret.txt", "b.py")}
-        self.assertEqual(decision(run(deny_secret, p, CODEX)), "allow")
+        self.assertEqual(decision(run(deny_secret, self.codex_patch(patch), CODEX)), "deny")
+        self.assertEqual(decision(run(deny_secret, self.codex_patch(patch.replace("secret.txt", "b.py")), CODEX)), "allow")
+
+    def test_codex_apply_patch_sends_rebuilt_content(self):
+        contract = self.dir / "c1.md"
+        contract.write_text("---\nid: c1\ntests: [a, b]\n---\n\n# C holds\n")
+        echo = self.core(
+            "p = json.load(sys.stdin)\n"
+            "sys.stderr.write(json.dumps([p['tool_name'], p['tool_input']['file_path'], p['tool_input']['content']]))\n"
+        )
+        patch = (
+            "*** Begin Patch\n*** Update File: c1.md\n@@ id: c1\n-tests: [a, b]\n+tests: [a]\n"
+            " ---\n*** End Patch\n"
+        )
+        proc = run(echo, self.codex_patch(patch), CODEX)
+        name, path, content = json.loads(proc.stderr)
+        self.assertEqual((name, path), ("Write", str(contract)))
+        self.assertEqual(content, "---\nid: c1\ntests: [a]\n---\n\n# C holds\n")
+
+    def test_codex_unapplied_patch_fails_closed_only_for_security(self):
+        (self.dir / "a.py").write_text("x\n")
+        allow = self.core("pass\n")
+        patch = "*** Begin Patch\n*** Update File: a.py\n@@\n-not in file\n+y\n*** End Patch\n"
+        proc = run(allow, self.codex_patch(patch), CODEX)
+        self.assertEqual(decision(proc), "deny")
+        self.assertIn("Cannot rebuild", proc.stdout)
+        self.assertEqual(decision(run(allow, self.codex_patch(patch), CODEX, gate="advisory")), "allow")
+        missing = "*** Begin Patch\n*** Update File: nope.py\n@@\n-x\n+y\n*** End Patch\n"
+        self.assertEqual(decision(run(allow, self.codex_patch(missing), CODEX)), "deny")
+
+    def test_codex_move_judges_both_paths(self):
+        (self.dir / "c1.md").write_text("keep\n")
+        deny_empty = self.core(
+            "p = json.load(sys.stdin)\n"
+            "if p['tool_input']['content'] == '':\n"
+            "    print('emptied ' + p['tool_input']['file_path'], file=sys.stderr); sys.exit(2)\n"
+        )
+        patch = "*** Begin Patch\n*** Update File: c1.md\n*** Move to: c2.md\n@@\n keep\n*** End Patch\n"
+        proc = run(deny_empty, self.codex_patch(patch), CODEX)
+        self.assertEqual(decision(proc), "deny")
+        self.assertIn("c1.md", proc.stderr)
+
+
+class PatchParsing(unittest.TestCase):
+    def setUp(self):
+        sys.path.insert(0, str(ROOT / "lib"))
+        import run as runner  # noqa: PLC0415
+
+        self.r = runner
+
+    def test_multiple_hunks_and_anchor(self):
+        old = "def a():\n    return 1\n\ndef b():\n    return 1\n"
+        body = ["@@ def b():", "-    return 1", "+    return 2"]
+        self.assertEqual(self.r.apply_update(old, body), "def a():\n    return 1\n\ndef b():\n    return 2\n")
+
+    def test_trailing_whitespace_fuzz(self):
+        self.assertEqual(self.r.apply_update("x  \ny\n", ["-x", "+z"]), "z\ny\n")
+
+    def test_mismatch_raises(self):
+        with self.assertRaises(self.r.PatchError):
+            self.r.apply_update("x\n", ["-q", "+z"])
 
 
 if __name__ == "__main__":

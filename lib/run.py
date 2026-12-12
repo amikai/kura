@@ -118,16 +118,111 @@ def normalize(agent: str, payload: dict) -> list[dict]:
 
     if agent == "codex" and p.get("tool_name") == "apply_patch" and isinstance(tool_input, dict):
         patch = str(tool_input.get("command") or tool_input.get("patch") or "")
-        files = PATCH_FILE.findall(patch)
-        if files:
-            out = []
-            for kind, path in files:
-                q = dict(p)
-                q["tool_name"] = "Write" if kind == "Add" else "Edit"
-                q["tool_input"] = {"file_path": path.strip(), "kura_patch": patch}
-                out.append(q)
-            return out
+        if PATCH_FILE.search(patch):
+            return patch_payloads(p, patch)
     return [p]
+
+
+class PatchError(ValueError):
+    pass
+
+
+def parse_patch(text: str) -> list[dict]:
+    """Split a Codex apply_patch body into file operations: add, update (with hunks), delete."""
+    ops: list[dict] = []
+    cur: dict | None = None
+    for line in text.splitlines():
+        m = PATCH_FILE.match(line)
+        if m:
+            cur = {"kind": m.group(1), "path": m.group(2).strip(), "move_to": None, "lines": []}
+            ops.append(cur)
+            continue
+        if line.startswith("*** Move to: ") and cur is not None:
+            cur["move_to"] = line[len("*** Move to: ") :].strip()
+            continue
+        if line.startswith("*** "):  # Begin/End Patch, End of File
+            continue
+        if cur is not None:
+            cur["lines"].append(line)
+    return ops
+
+
+def _find(lines: list[str], seq: list[str], start: int) -> int:
+    """Index of seq in lines at or after start: exact, then ignoring trailing, then all, whitespace."""
+    if not seq:
+        return start
+    for norm in (lambda s: s, str.rstrip, str.strip):
+        want = [norm(s) for s in seq]
+        for i in range(start, len(lines) - len(seq) + 1):
+            if [norm(s) for s in lines[i : i + len(seq)]] == want:
+                return i
+    raise PatchError("hunk does not match the file")
+
+
+def apply_update(old: str, body: list[str]) -> str:
+    """Apply an Update File body (`@@` anchors, then ' ', '-', '+' lines) to the old text."""
+    lines = old.splitlines()
+    trailing_nl = old.endswith("\n") or not old
+    hunks: list[tuple[str | None, list[str]]] = []
+    for line in body:
+        if line.startswith("@@"):
+            hunks.append((line[2:].strip() or None, []))
+            continue
+        if not hunks:
+            hunks.append((None, []))
+        hunks[-1][1].append(line)
+    cursor = 0
+    for anchor, hunk in hunks:
+        if anchor:
+            cursor = _find(lines, [anchor], cursor) + 1
+        old_seq = [h[1:] if h[:1] in " -" else h for h in hunk if h[:1] != "+"]
+        new_seq = [h[1:] if h[:1] in " +" else h for h in hunk if h[:1] != "-"]
+        if not old_seq and not new_seq:
+            continue
+        at = _find(lines, old_seq, cursor)
+        lines[at : at + len(old_seq)] = new_seq
+        cursor = at + len(new_seq)
+    return "\n".join(lines) + ("\n" if trailing_nl and lines else "")
+
+
+def patch_payloads(p: dict, patch: str) -> list[dict]:
+    """One Claude Write per file the patch touches, carrying the file's full new content.
+
+    Cores then judge exactly what the file would become. A file the runner cannot rebuild (hunk
+    does not match, file unreadable) is sent as an Edit with `kura_unapplied`; the caller denies
+    it under a security gate.
+    """
+    cwd = str(p.get("cwd") or os.getcwd())
+    out = []
+    for op in parse_patch(patch):
+        path = op["path"] if os.path.isabs(op["path"]) else os.path.join(cwd, op["path"])
+        q = dict(p)
+        try:
+            if op["kind"] == "Add":
+                content = "\n".join(l[1:] if l.startswith("+") else l for l in op["lines"])
+                content += "\n" if op["lines"] else ""
+            elif op["kind"] == "Delete":
+                content = ""
+            else:
+                with open(path, encoding="utf-8") as f:
+                    content = apply_update(f.read(), op["lines"])
+        except (OSError, UnicodeDecodeError, PatchError) as e:
+            q["tool_name"] = "Edit"
+            q["tool_input"] = {"file_path": path, "kura_patch": patch, "kura_unapplied": str(e)}
+            out.append(q)
+            continue
+        target = op["move_to"] or op["path"]
+        target = target if os.path.isabs(target) else os.path.join(cwd, target)
+        q["tool_name"] = "Write"
+        q["tool_input"] = {"file_path": target, "content": content, "kura_patch": patch}
+        out.append(q)
+        if op["move_to"]:
+            # A move also empties the old path; judge that as its own write.
+            r = dict(p)
+            r["tool_name"] = "Write"
+            r["tool_input"] = {"file_path": path, "content": "", "kura_patch": patch}
+            out.append(r)
+    return out
 
 
 def run_core(core: str, args: list[str], stdin_text: str) -> tuple[int, str, str]:
@@ -256,8 +351,15 @@ def main(argv: list[str]) -> int:
         ):
             code, out, err = deny(event, "[kura] Tool input was truncated by the agent; a security gate cannot check it.")
         else:
-            results = [run_core(core, args, json.dumps(p, ensure_ascii=False)) for p in normalize(agent, payload)]
-            results = [crash_result(gate, event, r[2]) if r[0] == CRASHED else r for r in results]
+            results = []
+            for p in normalize(agent, payload):
+                unapplied = (p.get("tool_input") or {}).get("kura_unapplied")
+                if unapplied and gate == "security":
+                    path = p["tool_input"].get("file_path")
+                    results.append(deny(event, f"[kura] Cannot rebuild {path} from the patch ({unapplied}); a security gate cannot check it."))
+                    continue
+                r = run_core(core, args, json.dumps(p, ensure_ascii=False))
+                results.append(crash_result(gate, event, r[2]) if r[0] == CRASHED else r)
             code, out, err = adapt_result(agent, gate, event, combine(results))
     if out:
         sys.stdout.write(out)

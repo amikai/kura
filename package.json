@@ -8,6 +8,8 @@
   "license": "MIT",
   "repository": "https://github.com/charliie-dev/kura",
   "pi": {
-    "skills": []
+    "skills": [
+      "./plugins/imp/skills"
+    ]
   }
 }

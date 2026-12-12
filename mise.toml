@@ -47,16 +47,17 @@ for t in plugins/*/tests/test_*.py; do
   python3 -IS "$t"
 done
 # Plugin bats suites run from the repo root (the contract tests use repo-root-relative paths).
-# (no length expansion here: mise renders `run` through Tera, where a brace-hash opens a comment)
-bats_dirs=()
+# POSIX sh only: mise runs tasks with `sh`, which is dash on Linux (no arrays), and renders `run`
+# through Tera, where a brace-hash opens a comment. Plugin paths contain no spaces.
+bats_dirs=""
 for d in plugins/*/skills/*/scripts/tests plugins/*/tests; do
-  [ -d "$d" ] || continue
-  if [ -n "$(find "$d" -name '*.bats' -print -quit)" ]; then
-    bats_dirs+=("$d")
+  if [ -d "$d" ] && [ -n "$(find "$d" -name '*.bats' -print -quit)" ]; then
+    bats_dirs="$bats_dirs $d"
   fi
 done
-if [ -n "${bats_dirs[*]:-}" ]; then
-  bats --recursive "${bats_dirs[@]}"
+if [ -n "$bats_dirs" ]; then
+  # shellcheck disable=SC2086 # word splitting into one argument per directory is intended
+  bats --recursive $bats_dirs
 fi
 '''
 

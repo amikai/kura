@@ -1,4 +1,4 @@
-# Adapted from GGGODLIN/gggodlin-cc-harness hooks/dotenv-read-gate.py (MIT, see README.md).
+# Adapted from GGGODLIN/gggodlin-cc-harness hooks/dotenv-read-gate.py (MIT, see LICENSE-gggodlin-cc-harness).
 """環境變數秘密檔（.env / .dev.env 等）讀取攔截 gate。
 
 0. Threat model：

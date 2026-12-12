@@ -8,6 +8,26 @@
   },
   "plugins": [
     {
+      "name": "agent-guard",
+      "source": "./plugins/agent-guard",
+      "version": "0.1.0",
+      "description": "Asks before risky shell and MCP calls that touch production, cloud state, credentials or installed software; snapshots git work before it is discarded; moves recursive rm to the Trash",
+      "author": {
+        "name": "charliie-dev"
+      },
+      "license": "MIT",
+      "keywords": [
+        "guard",
+        "bash",
+        "ssh",
+        "git",
+        "rm",
+        "production",
+        "hook"
+      ],
+      "category": "security"
+    },
+    {
       "name": "agent-update-check",
       "source": "./plugins/agent-update-check",
       "version": "0.1.0",
@@ -59,6 +79,26 @@
         "hook"
       ],
       "category": "productivity"
+    },
+    {
+      "name": "bashka",
+      "source": "./plugins/bashka",
+      "version": "0.1.0",
+      "description": "Bashka guard for Bash calls: denies visible network-to-shell installer forms (to be retried through the fixed bashka runner), sandbox-incompatible /tmp, fd and git forms, unchecked test exit statuses and disabled commit signing; steers failed signing to the user",
+      "author": {
+        "name": "charliie-dev"
+      },
+      "license": "MIT",
+      "keywords": [
+        "bashka",
+        "installer",
+        "curl-pipe-bash",
+        "sandbox",
+        "signing",
+        "hook",
+        "security"
+      ],
+      "category": "security"
     },
     {
       "name": "cd-cwd-nudge",

@@ -1,0 +1,24 @@
+name = "agent-guard"
+version = "0.1.0"
+description = "Asks before risky shell and MCP calls that touch production, cloud state, credentials or installed software; snapshots git work before it is discarded; moves recursive rm to the Trash"
+category = "security"
+keywords = ["guard", "bash", "ssh", "git", "rm", "production", "hook"]
+license = "MIT"
+pydeps = "tree-sitter"
+
+# Parses the Bash command with tree-sitter-bash and asks (or denies) per the README table;
+# also asks before Edit/Write of Claude settings and hook switches, and on prod MCP tools.
+[[hook]]
+event = "PreToolUse"
+matcher = "Bash|Edit|Write|MultiEdit|NotebookEdit|mcp__.*"
+script = "pre_tool_use.py"
+gate = "security"
+pydeps = true
+timeout = 10
+
+# Puts bin/ (the agent-only rm) first on PATH through $CLAUDE_ENV_FILE and reports git leftovers.
+[[hook]]
+event = "SessionStart"
+script = "session_start.py"
+gate = "advisory"
+timeout = 5

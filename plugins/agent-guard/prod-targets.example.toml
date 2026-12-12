@@ -1,0 +1,19 @@
+# Names that mean production, read by the agent-guard PreToolUse hook.
+# Copy to ${XDG_CONFIG_HOME:-~/.config}/agent-guard/prod-targets.toml and replace the
+# placeholders with your own names. Globs use Python fnmatch syntax and match case-sensitively.
+# A missing or invalid file makes every Bash and MCP call ask.
+
+# ssh destinations (after any user@). Writes over ssh to these ask; reads pass.
+ssh_hosts = ["prod-*", "*.prod.example.com"]
+
+# MCP server names (the <server> in mcp__<server>__<tool>). Tools whose names do
+# not start with a read verb ask.
+mcp_servers = ["*prod*"]
+
+# Values that name production in --env/--stage/--target/--profile/--context
+# options and *ENV/STAGE/TARGET/PROFILE=... assignments, and as a task-name token
+# for mise/just/make/task/npm-style runners.
+values = ["prod", "production"]
+
+# Add kube contexts or namespaces here when deployment moves to Kubernetes; the
+# hook has no Kubernetes channel yet.

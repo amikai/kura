@@ -18,7 +18,8 @@
           {
             "type": "command",
             "command": "python3 -IS \"${CLAUDE_PLUGIN_ROOT}/hooks/_kura_run.py\" --gate security imp_permit_gate.py",
-            "timeout": 40
+            "timeout": 40,
+            "onFailure": "block"
           }
         ]
       }

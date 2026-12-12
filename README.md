@@ -32,6 +32,21 @@ pi (skills only for now; one package for the whole repo, filter in settings):
 pi install git:github.com/charliie-dev/kura
 ```
 
+### Python packages for hooks
+
+Hooks start with the `python3` on PATH and use the standard library. A plugin whose hooks import
+third-party packages (bashka and agent-guard need tree-sitter) ships a hash-locked
+`hooks/pydeps.txt`; install it once per machine and Python version (needs `uv`):
+
+```sh
+python3 -IS ~/.claude/plugins/cache/kura/<plugin>/<version>/hooks/_kura_run.py --setup-pydeps
+```
+
+The packages go to `${XDG_DATA_HOME:-~/.local/share}/kura/pydeps/<lock digest>-cp<python>`, wheels
+only, every hash checked. Plugins with the same lock share one directory. Until it exists a
+security gate blocks the call and names the command above with the plugin's real path; after a
+`python3` upgrade it is needed again.
+
 ### Subagents
 
 Claude Code and Grok Build load a plugin's `agents/*.md` with the plugin. Codex plugins cannot
@@ -93,7 +108,17 @@ matcher = "Read|Bash"              # Claude Code tool names; Codex and Grok map 
 script = "dotenv_read_gate.py"     # in hooks/
 gate = "security"                  # security: undecidable cases deny; advisory: pass
 timeout = 10
+# agents = ["grok"]                # run only under these agents (default: all)
+# pydeps = true                    # import the plugin-level `pydeps = "<lock>"` packages
 ```
+
+A security gate's hooks.json entry also gets `"onFailure": "block"`: Claude Code (2.1.295 and
+later) and Codex then block the call when the hook cannot start, crashes or times out. Grok ignores
+the field and fails open.
+
+Plugin-level `pydeps = "tree-sitter"` copies `lib/pydeps/tree-sitter.txt` (generated from
+`tree-sitter.in` with `uv pip compile --generate-hashes`) into `hooks/pydeps.txt`.
+`mise run setup:pydeps` installs every plugin's lock; `mise run test` runs it first.
 
 ## License
 

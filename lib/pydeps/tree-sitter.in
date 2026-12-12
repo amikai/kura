@@ -1,0 +1,4 @@
+# Parser for the bashka and agent-guard Bash gates. Regenerate tree-sitter.txt with:
+#   uv pip compile --generate-hashes --universal --python-version 3.11 tree-sitter.in -o tree-sitter.txt
+tree-sitter==0.27.0
+tree-sitter-bash==0.25.1

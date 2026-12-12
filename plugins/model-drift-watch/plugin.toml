@@ -1,0 +1,11 @@
+name = "model-drift-watch"
+version = "0.1.0"
+description = "Tells you the first time a new model ID answers in a session, so an opus or sonnet alias that moved to a new version prompts a look at model routing"
+category = "productivity"
+keywords = ["model", "drift", "hook"]
+license = "MIT"
+
+[[hook]]
+event = "UserPromptSubmit"
+script = "model_drift_watch.py"
+timeout = 10

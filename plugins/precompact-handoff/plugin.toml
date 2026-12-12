@@ -1,0 +1,12 @@
+name = "precompact-handoff"
+version = "0.1.0"
+description = "Adds a Handoff Context section to every compaction summary so a fresh session can resume: plan checkpoint, blockers, pending decisions, transient execution state"
+category = "productivity"
+keywords = ["compact", "handoff", "context", "hook"]
+license = "MIT"
+
+[[hook]]
+event = "PreCompact"
+matcher = "*"
+script = "precompact_handoff.py"
+timeout = 5

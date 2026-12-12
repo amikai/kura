@@ -1,0 +1,16 @@
+{
+  "name": "model-drift-watch",
+  "version": "0.1.0",
+  "description": "Tells you the first time a new model ID answers in a session, so an opus or sonnet alias that moved to a new version prompts a look at model routing",
+  "author": {
+    "name": "charliie-dev"
+  },
+  "homepage": "https://github.com/charliie-dev/kura/tree/main/plugins/model-drift-watch",
+  "repository": "https://github.com/charliie-dev/kura",
+  "license": "MIT",
+  "keywords": [
+    "model",
+    "drift",
+    "hook"
+  ]
+}

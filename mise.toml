@@ -1,0 +1,26 @@
+[tools]
+# Generator, runner tests and plugin tests. Hooks themselves run with the `python3` on PATH
+# (3.11 or later: tomllib), so they start without mise (`mise x` adds about 70 ms a call).
+python = "3.13"
+
+[tasks.build]
+description = "Generate plugin manifests, hooks.json, the marketplace and the pi package from plugin.toml"
+run = "python3 -IS tools/build.py"
+
+[tasks.check]
+description = "Fail when a build would change any committed generated file"
+run = "python3 -IS tools/build.py --check"
+
+[tasks.test]
+description = "Run the hook runner tests and every plugin's tests"
+run = '''
+set -euo pipefail
+python3 -IS tests/test_run.py
+for t in plugins/*/tests/test_*.py; do
+  python3 -IS "$t"
+done
+'''
+
+[tasks.ci]
+description = "What CI runs"
+depends = ["check", "test"]

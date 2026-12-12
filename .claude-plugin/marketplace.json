@@ -8,6 +8,59 @@
   },
   "plugins": [
     {
+      "name": "agent-update-check",
+      "source": "./plugins/agent-update-check",
+      "version": "0.1.0",
+      "description": "Audit Claude Code or Grok Build configuration and integrations after an upgrade, and recommend settings worth adopting",
+      "author": {
+        "name": "charliie-dev"
+      },
+      "license": "MIT",
+      "keywords": [
+        "claude-code",
+        "grok-build",
+        "upgrade",
+        "settings",
+        "skill"
+      ],
+      "category": "productivity"
+    },
+    {
+      "name": "cloud-model-update",
+      "source": "./plugins/cloud-model-update",
+      "version": "0.1.0",
+      "description": "Add, upgrade or check a GPT, Claude or Grok model on Azure, Amazon Bedrock or Google Vertex AI and register it in Claude Code or Grok Build with a live connection test",
+      "author": {
+        "name": "charliie-dev"
+      },
+      "license": "MIT",
+      "keywords": [
+        "models",
+        "azure",
+        "bedrock",
+        "vertex",
+        "skill"
+      ],
+      "category": "productivity"
+    },
+    {
+      "name": "compose-lint",
+      "source": "./plugins/compose-lint",
+      "version": "0.1.0",
+      "description": "Review, lint and improve Docker Compose files: secrets, networking, reliability, image hygiene, maintainability and documentation",
+      "author": {
+        "name": "charliie-dev"
+      },
+      "license": "MIT",
+      "keywords": [
+        "docker",
+        "compose",
+        "lint",
+        "skill"
+      ],
+      "category": "development"
+    },
+    {
       "name": "dotenv-read-gate",
       "source": "./plugins/dotenv-read-gate",
       "version": "0.1.0",
@@ -23,6 +76,41 @@
         "hook"
       ],
       "category": "security"
+    },
+    {
+      "name": "gate-authoring",
+      "source": "./plugins/gate-authoring",
+      "version": "0.1.0",
+      "description": "Design checklist for agent hooks and gates (threat model, surface table, fixtures, bypass table), with a once-per-session nudge when hook sources are edited",
+      "author": {
+        "name": "charliie-dev"
+      },
+      "license": "MIT",
+      "keywords": [
+        "hooks",
+        "gates",
+        "security",
+        "skill",
+        "hook"
+      ],
+      "category": "development"
+    },
+    {
+      "name": "handoff",
+      "source": "./plugins/handoff",
+      "version": "0.1.0",
+      "description": "Hand the current conversation off to another agent session: write a handoff document and optionally deliver it to an agent in a neighboring Rex pane",
+      "author": {
+        "name": "charliie-dev"
+      },
+      "license": "MIT",
+      "keywords": [
+        "handoff",
+        "rex",
+        "session",
+        "skill"
+      ],
+      "category": "productivity"
     },
     {
       "name": "imp",

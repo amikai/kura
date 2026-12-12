@@ -1,0 +1,13 @@
+name = "gate-authoring"
+version = "0.1.0"
+description = "Design checklist for agent hooks and gates (threat model, surface table, fixtures, bypass table), with a once-per-session nudge when hook sources are edited"
+category = "development"
+keywords = ["hooks", "gates", "security", "skill", "hook"]
+license = "MIT"
+
+# Once per session, on editing hook sources, points to the gate-authoring skill.
+[[hook]]
+event = "PostToolUse"
+matcher = "Write|Edit|MultiEdit"
+script = "gate_authoring_nudge.py"
+timeout = 10

@@ -8,6 +8,8 @@ uv = "latest"
 # copilot-tools' review-loop suite (bats) drives its scripts with jq, git and python3 against stubs.
 "aqua:bats-core/bats-core" = "1.14.0"
 "aqua:jqlang/jq" = "latest"
+# seed-round.bats greps SKILL.md with rg; the ubuntu runner does not ship ripgrep.
+"aqua:BurntSushi/ripgrep" = "latest"
 # The bashka plugin's tests run this pinned release against its fixed policy (the tests check the
 # binary's SHA256 per platform). Linux takes the static musl build the hashes were taken from.
 [tools."github:dmtrKovalenko/bashka"]

@@ -7,8 +7,14 @@ Generated (committed, never edited by hand):
 - plugins/<p>/.claude-plugin/plugin.json   read by Claude Code, Codex and Grok Build
 - plugins/<p>/hooks/hooks.json             same hook JSON for all three agents
 - plugins/<p>/hooks/_kura_run.py           byte copy of lib/run.py (plugins are installed alone)
+- plugins/<p>/codex/agents/<a>.toml        Codex custom agent per agents/<a>.md (Codex plugins
+                                           cannot ship agents: `mise run install:codex-agents`)
+- plugins/<p>/pi/agents/<a>.md             agent for pi's subagent extension (pi has no native
+                                           subagents: `mise run install:pi-agents`)
 - .claude-plugin/marketplace.json          read by Claude Code, Codex and Grok Build
 - package.json                             pi package: skills of plugins that target pi
+
+Claude Code and Grok Build load plugins/<p>/agents/*.md from the plugin directly.
 """
 
 from __future__ import annotations
@@ -50,19 +56,52 @@ class BuildError(Exception):
     pass
 
 
-def _frontmatter(path: Path) -> dict[str, str]:
-    text = path.read_text(encoding="utf-8")
+def parse_frontmatter(text: str, where: str = "") -> tuple[dict[str, str | list[str]], str]:
+    """Split Markdown into (frontmatter fields, body), for the YAML subset skills and agents use.
+
+    Supports `key: value` (quotes stripped), `key: ["a", "b"]` (a JSON array), `key:` followed by
+    `  - item` lines, and `key: >` / `key: |` block scalars (lines joined with a space or newline).
+    """
     if not text.startswith("---\n"):
-        raise BuildError(f"{path.relative_to(ROOT)}: no YAML frontmatter")
+        raise BuildError(f"{where}: no YAML frontmatter")
     end = text.find("\n---", 4)
     if end < 0:
-        raise BuildError(f"{path.relative_to(ROOT)}: frontmatter not closed")
-    fields = {}
-    for line in text[4:end].splitlines():
-        m = re.match(r"^([A-Za-z][\w-]*):\s*(.*)$", line)
-        if m:
-            fields[m.group(1)] = m.group(2).strip().strip('"').strip("'")
-    return fields
+        raise BuildError(f"{where}: frontmatter not closed")
+    lines = text[4:end].splitlines()
+    body = text[end + 4 :]
+    body = body[1:] if body.startswith("\n") else body
+    fields: dict[str, str | list[str]] = {}
+    i = 0
+    while i < len(lines):
+        m = re.match(r"^([A-Za-z][\w-]*):\s*(.*)$", lines[i])
+        i += 1
+        if not m:
+            continue
+        key, value = m.group(1), m.group(2).strip()
+        if value.startswith("["):
+            try:
+                parsed = json.loads(value)
+            except ValueError as e:
+                raise BuildError(f"{where}: `{key}` is not a JSON array: {e}") from e
+            fields[key] = [str(x) for x in parsed]
+        elif value in {"", ">", "|", ">-", "|-"}:
+            block = []
+            while i < len(lines) and (lines[i].startswith((" ", "\t")) or not lines[i].strip()):
+                block.append(lines[i].strip())
+                i += 1
+            items = [b[2:].strip().strip('"').strip("'") for b in block if b.startswith("- ")]
+            if value == "" and items and len(items) == len([b for b in block if b]):
+                fields[key] = items
+            else:
+                joiner = "\n" if value.startswith("|") else " "
+                fields[key] = joiner.join(b for b in block if b).strip()
+        else:
+            fields[key] = value.strip('"').strip("'")
+    return fields, body
+
+
+def _frontmatter(path: Path) -> dict[str, str | list[str]]:
+    return parse_frontmatter(path.read_text(encoding="utf-8"), str(path.relative_to(ROOT)))[0]
 
 
 def load_plugin(d: Path) -> dict:
@@ -120,10 +159,11 @@ def load_plugin(d: Path) -> dict:
     spec["_skills"] = skills
     agents = []
     for f in sorted((d / "agents").glob("*.md")):
-        fm = _frontmatter(f)
-        if fm.get("name") != f.stem or not fm.get("description"):
+        fm, body = parse_frontmatter(f.read_text(encoding="utf-8"), str(f.relative_to(ROOT)))
+        if fm.get("name") != f.stem or not isinstance(fm.get("description"), str) or not fm["description"]:
             raise BuildError(f"{f.relative_to(ROOT)}: needs name (= file stem) and description")
-        agents.append(f.stem)
+        licenses = sorted(p for p in (d / "agents").glob(f"{f.name}.LICENSE*") if p.is_file())
+        agents.append({"name": f.stem, "fields": fm, "body": body, "licenses": licenses})
     spec["_agents"] = agents
     if not (hooks or skills or agents):
         raise BuildError(f"{rel}: plugin ships no hook, skill or agent")
@@ -191,6 +231,60 @@ def marketplace(specs: list[dict]) -> str:
     )
 
 
+# Claude Code tool names -> pi built-in tool names; tools pi lacks are dropped.
+PI_AGENT_TOOLS = {"Read": "read", "Grep": "grep", "Glob": "find", "LS": "ls", "Bash": "bash", "Write": "write", "Edit": "edit"}
+
+
+def _skill_preamble(fields: dict) -> str:
+    """Claude Code preloads an agent's `skills`; Codex and pi do not, so the agent is told to load them."""
+    skills = fields.get("skills")
+    if not isinstance(skills, list) or not skills:
+        return ""
+    names = ", ".join(f"`{s}`" for s in skills)
+    return f"Before you start, load the {names} skill{'s' if len(skills) > 1 else ''} and follow {'them' if len(skills) > 1 else 'it'}.\n\n"
+
+
+def _toml_str(s: str) -> str:
+    """A TOML string: multi-line literal when possible, else a basic string with escapes."""
+    if "'''" not in s and not s.endswith("'"):
+        return "'''\n" + s + "'''"
+    esc = s.replace("\\", "\\\\").replace('"""', '\\"\\"\\"')
+    return '"""\n' + esc + '"""'
+
+
+def codex_agent(agent: dict) -> str:
+    """A Codex custom agent (~/.codex/agents/<name>.toml): name, description, developer_instructions.
+
+    Claude Code's model, effort and tools are not carried over: Codex agents inherit the parent's
+    model and sandbox, and have no per-agent tool list.
+    """
+    f = agent["fields"]
+    instructions = _skill_preamble(f) + agent["body"].strip() + "\n"
+    return (
+        f"# {GENERATED_NOTE} (agents/{agent['name']}.md)\n"
+        f"name = {json.dumps(agent['name'])}\n"
+        f"description = {json.dumps(f['description'], ensure_ascii=False)}\n"
+        f"developer_instructions = {_toml_str(instructions)}\n"
+    )
+
+
+def pi_agent(agent: dict) -> str:
+    """An agent definition for pi's subagent extension (~/.pi/agent/agents/<name>.md).
+
+    pi has no native subagents; this follows the frontmatter of pi's example subagent extension
+    (name, description, tools). The model is left out so the subagent uses pi's current model.
+    """
+    f = agent["fields"]
+    lines = ["---", f"name: {agent['name']}", f"description: {json.dumps(f['description'], ensure_ascii=False)}"]
+    tools = f.get("tools")
+    if isinstance(tools, list):
+        mapped = [PI_AGENT_TOOLS[t] for t in tools if t in PI_AGENT_TOOLS]
+        if mapped:
+            lines.append("tools: " + ", ".join(dict.fromkeys(mapped)))
+    lines += ["---", f"<!-- {GENERATED_NOTE} (agents/{agent['name']}.md) -->", ""]
+    return "\n".join(lines) + "\n" + _skill_preamble(f) + agent["body"].strip() + "\n"
+
+
 def pi_package(specs: list[dict]) -> str:
     skills = [f"./plugins/{s['name']}/skills" for s in specs if "pi" in s["targets"] and s["_skills"]]
     return _json(
@@ -216,6 +310,16 @@ def render() -> dict[Path, bytes]:
         if s["hook"]:
             out[d / "hooks" / "hooks.json"] = hooks_json(s).encode()
             out[d / "hooks" / "_kura_run.py"] = runner
+        for a in s["_agents"]:
+            if "codex" in s["targets"]:
+                out[d / "codex" / "agents" / f"{a['name']}.toml"] = codex_agent(a).encode()
+                for lic in a["licenses"]:
+                    suffix = lic.name[len(a["name"]) + len(".md") :]
+                    out[d / "codex" / "agents" / f"{a['name']}.toml{suffix}"] = lic.read_bytes()
+            if "pi" in s["targets"]:
+                out[d / "pi" / "agents" / f"{a['name']}.md"] = pi_agent(a).encode()
+                for lic in a["licenses"]:
+                    out[d / "pi" / "agents" / lic.name] = lic.read_bytes()
     out[ROOT / ".claude-plugin" / "marketplace.json"] = marketplace(specs).encode()
     out[ROOT / "package.json"] = pi_package(specs).encode()
     return out
@@ -225,10 +329,11 @@ def stale_outputs(rendered: dict[Path, bytes]) -> list[Path]:
     """Generated files left behind by a plugin that no longer produces them."""
     stale = []
     for d in PLUGINS.iterdir():
-        for rel in (".claude-plugin/plugin.json", "hooks/hooks.json", "hooks/_kura_run.py"):
-            f = d / rel
-            if f.exists() and f not in rendered:
-                stale.append(f)
+        candidates = [d / rel for rel in (".claude-plugin/plugin.json", "hooks/hooks.json", "hooks/_kura_run.py")]
+        for gen_dir in (d / "codex" / "agents", d / "pi" / "agents"):
+            if gen_dir.is_dir():
+                candidates += [f for f in gen_dir.iterdir() if f.is_file()]
+        stale += [f for f in candidates if f.exists() and f not in rendered]
     return stale
 
 

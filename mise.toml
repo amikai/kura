@@ -16,10 +16,19 @@ description = "Run the hook runner tests and every plugin's tests"
 run = '''
 set -euo pipefail
 python3 -IS tests/test_run.py
+python3 -IS tests/test_build.py
 for t in plugins/*/tests/test_*.py; do
   python3 -IS "$t"
 done
 '''
+
+[tasks."install:codex-agents"]
+description = "Copy the generated Codex agents into ~/.codex/agents (Codex plugins cannot ship agents)"
+run = "python3 -IS tools/install_agents.py codex"
+
+[tasks."install:pi-agents"]
+description = "Copy the generated pi agents into ~/.pi/agent/agents (needs a pi subagent extension)"
+run = "python3 -IS tools/install_agents.py pi"
 
 [tasks.ci]
 description = "What CI runs"

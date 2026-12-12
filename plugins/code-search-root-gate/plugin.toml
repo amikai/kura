@@ -1,0 +1,13 @@
+name = "code-search-root-gate"
+version = "0.1.0"
+description = "Advisory gate: denies unbounded recursive searches of giant roots (/, ~, ~/.claude history) and inline Python scans of session history, and bare recursive grep"
+category = "workflow"
+keywords = ["search", "grep", "history", "hook"]
+license = "MIT"
+
+[[hook]]
+event = "PreToolUse"
+matcher = "Bash"
+script = "code_search_root_gate.py"
+gate = "advisory"
+timeout = 10

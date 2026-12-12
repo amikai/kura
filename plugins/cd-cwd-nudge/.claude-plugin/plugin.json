@@ -1,0 +1,17 @@
+{
+  "name": "cd-cwd-nudge",
+  "version": "0.1.0",
+  "description": "Reminds the agent that the Bash tool's cwd persists across calls when it runs a relative `cd`",
+  "author": {
+    "name": "charliie-dev"
+  },
+  "homepage": "https://github.com/charliie-dev/kura/tree/main/plugins/cd-cwd-nudge",
+  "repository": "https://github.com/charliie-dev/kura",
+  "license": "MIT",
+  "keywords": [
+    "hooks",
+    "bash",
+    "cwd",
+    "nudge"
+  ]
+}

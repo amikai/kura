@@ -69,6 +69,31 @@ Resolved at run time instead of at build time:
   `PATH` is trusted. Snapshot commands run with `core.hooksPath=/dev/null`.
 - `bin/` is the plugin's own directory, found from the real path of `session_start.py`.
 
+## Ask explainer
+
+The PreToolUse command is `ask_explainer.py` wrapping `pre_tool_use.py` (adapted from
+GGGODLIN/gggodlin-cc-harness, MIT, see `LICENSE-gggodlin-cc-harness`). It runs the guard in the
+same process through the kura runner's own functions and never changes a decision: allow, deny,
+no output and every exit code pass through as they came. When the guard answers `ask` in Claude
+Code, it appends a history-free reading of the call (what it does, what it touches, whether it
+can be undone, where the words and the effect differ, risk) from
+`claude -p --model haiku --safe-mode` to the dialog. The model call uses the session's provider
+and credentials and costs one Haiku request per ask; it gives up after 12 seconds and then
+leaves a one-line failure note. Under Grok the ask passes through unread; under Codex it has
+already become a deny.
+
+Secrets are masked by pattern before the prompt and the log line are built (secret-named
+fields and flags, URL userinfo, Authorization credentials, `sk-`/`ghp_`-style tokens); a secret
+under an innocent name can still reach the model. The last 500 readings are kept in
+`~/.local/state/agent-hooks/ask-explainer.log` without secret values.
+
+Turn it off, keeping the guard itself:
+
+```sh
+mkdir -p ~/.local/state/agent-hooks
+touch ~/.local/state/agent-hooks/ask-explainer.disabled
+```
+
 ## Agents and failure behaviour
 
 - Claude Code: `ask` prompts even in `bypassPermissions`. The `rm` wrapper reaches Bash calls

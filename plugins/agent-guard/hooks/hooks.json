@@ -7,8 +7,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -IS \"${CLAUDE_PLUGIN_ROOT}/hooks/_kura_run.py\" --gate security --pydeps pre_tool_use.py",
-            "timeout": 10,
+            "command": "python3 -IS \"${CLAUDE_PLUGIN_ROOT}/hooks/_kura_run.py\" --gate security ask_explainer.py --gate security --pydeps pre_tool_use.py",
+            "timeout": 30,
             "onFailure": "block"
           }
         ]

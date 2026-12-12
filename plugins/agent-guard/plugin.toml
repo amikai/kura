@@ -8,13 +8,15 @@ pydeps = "tree-sitter"
 
 # Parses the Bash command with tree-sitter-bash and asks (or denies) per the README table;
 # also asks before Edit/Write of Claude settings and hook switches, and on prod MCP tools.
+# ask_explainer.py runs pre_tool_use.py through a second runner (args) and, in Claude Code, appends
+# a Haiku reading (`claude -p`, at most 12 s) to every ask; the timeout covers that call.
 [[hook]]
 event = "PreToolUse"
 matcher = "Bash|Edit|Write|MultiEdit|NotebookEdit|mcp__.*"
-script = "pre_tool_use.py"
+script = "ask_explainer.py"
+args = ["--gate", "security", "--pydeps", "pre_tool_use.py"]
 gate = "security"
-pydeps = true
-timeout = 10
+timeout = 30
 
 # Puts bin/ (the agent-only rm) first on PATH through $CLAUDE_ENV_FILE and reports git leftovers.
 [[hook]]

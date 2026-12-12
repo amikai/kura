@@ -27,6 +27,7 @@ import json
 import os
 import re
 import runpy
+import subprocess
 import sys
 
 # Grok tool names -> Claude Code tool names (Grok docs, 10-hooks.md "matcher aliases").
@@ -225,8 +226,26 @@ def patch_payloads(p: dict, patch: str) -> list[dict]:
     return out
 
 
+def is_python(core: str) -> bool:
+    return core.endswith(".py")
+
+
+def shell_argv(core: str, args: list[str]) -> list[str]:
+    """Non-Python cores are bash scripts (`.sh`), run with the bash on PATH."""
+    return ["bash", core, *args]
+
+
 def run_core(core: str, args: list[str], stdin_text: str) -> tuple[int, str, str]:
-    """Run the core in this interpreter with the given stdin; return (exit code, stdout, stderr)."""
+    """Run the core with the given stdin; return (exit code, stdout, stderr).
+
+    A Python core runs in this interpreter (no second start); a shell core runs as a child.
+    """
+    if not is_python(core):
+        try:
+            p = subprocess.run(shell_argv(core, args), input=stdin_text, capture_output=True, text=True, check=False)
+        except OSError as e:
+            return CRASHED, "", f"[kura] cannot start hook core: {e}\n"
+        return p.returncode, p.stdout, p.stderr
     out_b, err_b = io.BytesIO(), io.BytesIO()
     saved = sys.stdin, sys.stdout, sys.stderr, sys.argv
     sys.stdin = io.TextIOWrapper(io.BytesIO(stdin_text.encode()), encoding="utf-8")
@@ -322,6 +341,12 @@ def main(argv: list[str]) -> int:
     agent = detect_agent(dict(os.environ))
 
     if agent == "claude":
+        if not is_python(core):
+            try:
+                os.execvp("bash", shell_argv(core, args))  # stdin and stdout pass through untouched
+            except OSError as e:
+                sys.stderr.write(f"[kura] cannot start hook core: {e}\n")
+                return 2 if gate == "security" else 0
         sys.argv = [core, *args]
         try:
             runpy.run_path(core, run_name="__main__")

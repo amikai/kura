@@ -140,6 +140,14 @@ class FakeCores(unittest.TestCase):
                 self.assertEqual(decision(run(boom, claude_bash("ls"), env)), "deny")
                 self.assertEqual(decision(run(boom, claude_bash("ls"), env, gate="advisory")), "allow")
 
+    def test_shell_core_for_every_agent(self):
+        sh = self.dir / "core.sh"
+        sh.write_text('in=$(cat)\ncase "$in" in *secret*) echo "no" >&2; exit 2;; esac\nexit 0\n', encoding="utf-8")
+        for env in (CLAUDE, CODEX, GROK, PI):
+            with self.subTest(env=env):
+                self.assertEqual(decision(run(sh, claude_bash("cat secret"), env)), "deny")
+                self.assertEqual(decision(run(sh, claude_bash("ls"), env)), "allow")
+
     def test_core_sees_claude_shape(self):
         echo = self.core("p = json.load(sys.stdin); sys.stderr.write(json.dumps([p['tool_name'], p['tool_input']]))\n")
         proc = run(echo, grok_tool("search_replace", {"path": "/a.py", "old_string": "a", "new_string": "b"}), GROK)

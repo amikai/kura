@@ -1,0 +1,20 @@
+{
+  "name": "pr-review",
+  "version": "0.1.0",
+  "description": "Multi-seat pull request review: pr-review and review-method skills, reviewer subagents (code, Python, TypeScript, security, spec compliance) and a gate that keeps final review reports writable only through the projection script",
+  "author": {
+    "name": "charliie-dev"
+  },
+  "homepage": "https://github.com/charliie-dev/kura/tree/main/plugins/pr-review",
+  "repository": "https://github.com/charliie-dev/kura",
+  "license": "MIT",
+  "keywords": [
+    "pr",
+    "review",
+    "code-review",
+    "security",
+    "subagent",
+    "skill",
+    "hook"
+  ]
+}

@@ -7,6 +7,8 @@ Generated (committed, never edited by hand):
 - plugins/<p>/.claude-plugin/plugin.json   read by Claude Code, Codex and Grok Build
 - plugins/<p>/hooks/hooks.json             same hook JSON for all three agents
 - plugins/<p>/hooks/_kura_run.py           byte copy of lib/run.py (plugins are installed alone)
+- plugins/<p>/hooks/pydeps.txt             byte copy of lib/pydeps/<pydeps>.txt, the hash-locked
+                                           Python packages its `pydeps = true` hooks import
 - plugins/<p>/codex/agents/<a>.toml        Codex custom agent per agents/<a>.md (Codex plugins
                                            cannot ship agents: `mise run install:codex-agents`)
 - plugins/<p>/pi/agents/<a>.md             agent for pi's subagent extension (pi has no native
@@ -28,6 +30,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PLUGINS = ROOT / "plugins"
 RUNNER = ROOT / "lib" / "run.py"
+PYDEPS = ROOT / "lib" / "pydeps"
 OWNER = "charliie-dev"
 REPO_URL = "https://github.com/charliie-dev/kura"
 MARKETPLACE = "kura"
@@ -46,8 +49,8 @@ EVENTS = TOOL_EVENTS | {
     "PostCompact",
     "Notification",
 }
-PLUGIN_KEYS = {"name", "version", "description", "keywords", "category", "license", "targets", "hook"}
-HOOK_KEYS = {"event", "matcher", "script", "args", "gate", "timeout"}
+PLUGIN_KEYS = {"name", "version", "description", "keywords", "category", "license", "targets", "pydeps", "hook"}
+HOOK_KEYS = {"event", "matcher", "script", "args", "gate", "timeout", "agents", "pydeps"}
 NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
 
@@ -127,6 +130,10 @@ def load_plugin(d: Path) -> dict:
     spec.setdefault("keywords", [])
     spec.setdefault("license", "MIT")
 
+    pydeps = spec.get("pydeps")
+    if pydeps is not None and not (isinstance(pydeps, str) and (PYDEPS / f"{pydeps}.txt").is_file()):
+        raise BuildError(f"{rel}: pydeps must name a lock file in lib/pydeps/ (without .txt)")
+
     hooks = spec.setdefault("hook", [])
     for i, h in enumerate(hooks):
         where = f"{rel}: hook[{i}]"
@@ -147,6 +154,13 @@ def load_plugin(d: Path) -> dict:
         timeout = h.setdefault("timeout", 10)
         if not isinstance(timeout, int) or timeout <= 0:
             raise BuildError(f"{where}: timeout must be a positive integer (seconds)")
+        agents = h.get("agents")
+        if agents is not None and (not isinstance(agents, list) or not agents or set(agents) - set(AGENTS)):
+            raise BuildError(f"{where}: agents must be a non-empty subset of {list(AGENTS)}")
+        if not isinstance(h.setdefault("pydeps", False), bool):
+            raise BuildError(f"{where}: pydeps must be true or false")
+        if h["pydeps"] and pydeps is None:
+            raise BuildError(f"{where}: pydeps = true needs the plugin-level `pydeps` lock name")
 
     skills = []
     for manifest in sorted((d / "skills").glob("*/SKILL.md")):
@@ -190,7 +204,12 @@ def plugin_manifest(spec: dict) -> str:
 
 
 def hook_command(h: dict) -> str:
-    parts = ['python3 -IS "${CLAUDE_PLUGIN_ROOT}/hooks/_kura_run.py"', "--gate", h["gate"], h["script"]]
+    parts = ['python3 -IS "${CLAUDE_PLUGIN_ROOT}/hooks/_kura_run.py"', "--gate", h["gate"]]
+    if h.get("agents"):
+        parts += ["--agents", ",".join(h["agents"])]
+    if h["pydeps"]:
+        parts.append("--pydeps")
+    parts.append(h["script"])
     parts += [json.dumps(a) if re.search(r"[^\w./:=@%+-]", a) else a for a in h["args"]]
     return " ".join(parts)
 
@@ -201,7 +220,12 @@ def hooks_json(spec: dict) -> str:
         entry: dict = {}
         if "matcher" in h:
             entry["matcher"] = h["matcher"]
-        entry["hooks"] = [{"type": "command", "command": hook_command(h), "timeout": h["timeout"]}]
+        handler = {"type": "command", "command": hook_command(h), "timeout": h["timeout"]}
+        if h["gate"] == "security":
+            # Claude Code (2.1.295+) and Codex block the call when the hook cannot start, crashes or
+            # times out; Grok ignores the field and stays fail-open.
+            handler["onFailure"] = "block"
+        entry["hooks"] = [handler]
         events.setdefault(h["event"], []).append(entry)
     return _json({"description": GENERATED_NOTE, "hooks": events})
 
@@ -310,6 +334,8 @@ def render() -> dict[Path, bytes]:
         if s["hook"]:
             out[d / "hooks" / "hooks.json"] = hooks_json(s).encode()
             out[d / "hooks" / "_kura_run.py"] = runner
+        if s.get("pydeps"):
+            out[d / "hooks" / "pydeps.txt"] = (PYDEPS / f"{s['pydeps']}.txt").read_bytes()
         for a in s["_agents"]:
             if "codex" in s["targets"]:
                 out[d / "codex" / "agents" / f"{a['name']}.toml"] = codex_agent(a).encode()
@@ -329,7 +355,7 @@ def stale_outputs(rendered: dict[Path, bytes]) -> list[Path]:
     """Generated files left behind by a plugin that no longer produces them."""
     stale = []
     for d in PLUGINS.iterdir():
-        candidates = [d / rel for rel in (".claude-plugin/plugin.json", "hooks/hooks.json", "hooks/_kura_run.py")]
+        candidates = [d / rel for rel in (".claude-plugin/plugin.json", "hooks/hooks.json", "hooks/_kura_run.py", "hooks/pydeps.txt")]
         for gen_dir in (d / "codex" / "agents", d / "pi" / "agents"):
             if gen_dir.is_dir():
                 candidates += [f for f in gen_dir.iterdir() if f.is_file()]

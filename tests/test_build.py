@@ -77,6 +77,23 @@ class AgentConversion(unittest.TestCase):
         self.assertIn("load the `review-method` skill", body)
 
 
+class HookCommands(unittest.TestCase):
+    def hook(self, **extra) -> dict:
+        h = {"script": "core.py", "gate": "advisory", "args": [], "timeout": 5, "pydeps": False}
+        h.update(extra)
+        return h
+
+    def test_flags_come_before_the_core(self):
+        cmd = build.hook_command(self.hook(agents=["grok"], pydeps=True))
+        self.assertTrue(cmd.endswith("--gate advisory --agents grok --pydeps core.py"), cmd)
+
+    def test_only_security_gates_block_on_failure(self):
+        spec = {"hook": [self.hook(event="PreToolUse", gate="security"), self.hook(event="Stop")]}
+        hooks = __import__("json").loads(build.hooks_json(spec))["hooks"]
+        self.assertEqual(hooks["PreToolUse"][0]["hooks"][0]["onFailure"], "block")
+        self.assertNotIn("onFailure", hooks["Stop"][0]["hooks"][0])
+
+
 class Installer(unittest.TestCase):
     def run_install(self, agent: str, home: Path, *extra: str):
         env = {k: v for k, v in os.environ.items() if k not in ("CODEX_HOME", "PI_CODING_AGENT_DIR")}

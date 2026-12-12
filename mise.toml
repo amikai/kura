@@ -14,8 +14,19 @@ run = "python3 -IS tools/build.py"
 description = "Fail when a build would change any committed generated file"
 run = "python3 -IS tools/build.py --check"
 
+[tasks."setup:pydeps"]
+description = "Install the hash-locked Python packages of every plugin that ships hooks/pydeps.txt"
+run = '''
+set -euo pipefail
+for lock in plugins/*/hooks/pydeps.txt; do
+  [ -e "$lock" ] || continue
+  python3 -IS "$(dirname "$lock")/_kura_run.py" --setup-pydeps
+done
+'''
+
 [tasks.test]
 description = "Run the hook runner tests and every plugin's tests"
+depends = ["setup:pydeps"]
 run = '''
 set -euo pipefail
 python3 -IS tests/test_run.py

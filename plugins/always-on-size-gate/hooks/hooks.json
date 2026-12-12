@@ -8,7 +8,8 @@
           {
             "type": "command",
             "command": "python3 -IS \"${CLAUDE_PLUGIN_ROOT}/hooks/_kura_run.py\" --gate security always_on_size_gate.py",
-            "timeout": 10
+            "timeout": 10,
+            "onFailure": "block"
           }
         ]
       }

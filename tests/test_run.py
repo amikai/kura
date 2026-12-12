@@ -209,6 +209,113 @@ class FakeCores(unittest.TestCase):
         self.assertIn("c1.md", proc.stderr)
 
 
+class NonUtf8Stdin(unittest.TestCase):
+    def test_bytes_reach_the_core_for_every_agent(self):
+        with tempfile.TemporaryDirectory() as temp:
+            core = Path(temp) / "core.py"
+            core.write_text("import sys\nsys.stdout.write(repr(sys.stdin.buffer.read()))\n")
+            for agent_env in (CLAUDE, CODEX, GROK):
+                env = {k: v for k, v in os.environ.items() if k not in AGENT_ENV}
+                env.update(agent_env)
+                proc = subprocess.run(
+                    [sys.executable, "-IS", str(RUNNER), "--gate", "security", str(core)],
+                    input=b"\xff{",
+                    capture_output=True,
+                    env=env,
+                    timeout=10,
+                    check=False,
+                )
+                self.assertEqual((proc.returncode, proc.stdout), (0, b"b'\\xff{'"), (agent_env, proc.stderr))
+
+
+class RunnerFlags(unittest.TestCase):
+    """--agents and --pydeps, run from a scratch plugin hooks/ directory."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.hooks = Path(self.temp.name) / "hooks"
+        self.hooks.mkdir()
+        (self.hooks / "_kura_run.py").write_bytes(RUNNER.read_bytes())
+        (self.hooks / "pydeps.txt").write_text("demo-pkg==1.0 --hash=sha256:00\n")
+        # The core imports a package that only the pydeps directory provides.
+        (self.hooks / "core.py").write_text(
+            "import json, sys\nimport kura_demo_pkg\nprint(json.dumps({'systemMessage': kura_demo_pkg.VALUE}))\n"
+        )
+        self.home = Path(self.temp.name) / "pydeps"
+
+    def invoke(self, *flags, agent_env=None):
+        env = os.environ.copy()
+        for key in AGENT_ENV:
+            env.pop(key, None)
+        env["KURA_PYDEPS_HOME"] = str(self.home)
+        env.update(agent_env or {})
+        return subprocess.run(
+            [sys.executable, "-IS", str(self.hooks / "_kura_run.py"), *flags, "core.py"],
+            input=json.dumps(claude_bash("ls")),
+            text=True,
+            capture_output=True,
+            env=env,
+            timeout=10,
+            check=False,
+        )
+
+    def install_fake_pydeps(self):
+        sys.path.insert(0, str(ROOT / "lib"))
+        import run as runner  # noqa: PLC0415
+
+        target = Path(runner.pydeps_dir(str(self.hooks / "pydeps.txt"), {"KURA_PYDEPS_HOME": str(self.home)}))
+        target.mkdir(parents=True)
+        (target / "kura_demo_pkg.py").write_text("VALUE = 'from pydeps'\n")
+
+    def test_missing_pydeps_blocks_security_and_names_the_setup_command(self):
+        proc = self.invoke("--gate", "security", "--pydeps")
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("--setup-pydeps", proc.stderr)
+        self.assertIn(str(self.hooks / "_kura_run.py"), proc.stderr)
+
+    def test_missing_pydeps_passes_advisory_silently(self):
+        proc = self.invoke("--gate", "advisory", "--pydeps")
+        self.assertEqual((proc.returncode, proc.stdout, proc.stderr), (0, "", ""))
+
+    def test_installed_pydeps_are_importable_for_every_agent(self):
+        self.install_fake_pydeps()
+        for agent_env in (CLAUDE, CODEX, GROK):
+            proc = self.invoke("--gate", "security", "--pydeps", agent_env=agent_env)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertIn("from pydeps", proc.stdout)
+
+    def test_pydeps_dir_changes_with_the_lock(self):
+        sys.path.insert(0, str(ROOT / "lib"))
+        import run as runner  # noqa: PLC0415
+
+        env = {"KURA_PYDEPS_HOME": str(self.home)}
+        lock = self.hooks / "pydeps.txt"
+        before = runner.pydeps_dir(str(lock), env)
+        lock.write_text("demo-pkg==2.0 --hash=sha256:01\n")
+        self.assertNotEqual(before, runner.pydeps_dir(str(lock), env))
+        self.assertTrue(before.endswith(f"-cp{sys.version_info[0]}{sys.version_info[1]}"))
+
+    def test_agents_filter_skips_other_agents(self):
+        self.install_fake_pydeps()
+        skipped = self.invoke("--agents", "grok", "--pydeps", agent_env=CLAUDE)
+        self.assertEqual((skipped.returncode, skipped.stdout), (0, ""))
+        ran = self.invoke("--agents", "grok", "--pydeps", agent_env=GROK)
+        self.assertIn("from pydeps", ran.stdout)
+
+    def test_setup_without_a_lock_fails(self):
+        (self.hooks / "pydeps.txt").unlink()
+        proc = subprocess.run(
+            [sys.executable, "-IS", str(self.hooks / "_kura_run.py"), "--setup-pydeps"],
+            text=True,
+            capture_output=True,
+            timeout=10,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("needs no Python packages", proc.stderr)
+
+
 class PatchParsing(unittest.TestCase):
     def setUp(self):
         sys.path.insert(0, str(ROOT / "lib"))

@@ -18,15 +18,30 @@ Agent detection, first match wins:
 
 `--gate security` makes every branch the runner cannot decide fail closed for PreToolUse (deny);
 `--gate advisory` (default) makes them pass. See the gate-authoring skill, section 5.
+
+`--agents grok,codex` runs the core only under those agents (for events one agent reports
+differently) and exits 0 silently under the others.
+
+`--pydeps` puts the plugin's third-party Python packages (hooks/pydeps.txt, a hash-locked
+requirements file) on sys.path before the core runs. They live outside the plugin, in
+`${KURA_PYDEPS_HOME:-${XDG_DATA_HOME:-~/.local/share}/kura/pydeps}/<lock digest>-<python tag>`, and
+are installed once with:
+
+    python3 -IS "<plugin>/hooks/_kura_run.py" --setup-pydeps
+
+While they are missing a security gate blocks (exit 2, naming that command) and an advisory hook
+passes silently.
 """
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import os
 import re
 import runpy
+import shutil
 import subprocess
 import sys
 
@@ -59,6 +74,88 @@ FILE_KEYS = ("file_path", "path", "target_file", "filePath")
 TOOL_EVENTS = {"PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionRequest"}
 PATCH_FILE = re.compile(r"^\*\*\* (Add|Update|Delete) File: (.+)$", re.MULTILINE)
 CRASHED = -1  # run_core's code for an uncaught exception in the core
+
+
+PYDEPS_LOCK = "pydeps.txt"
+
+
+def pydeps_dir(lock: str, env: dict[str, str]) -> str:
+    """Where the packages of this lock file live for the running interpreter."""
+    base = env.get("KURA_PYDEPS_HOME")
+    if not base:
+        data = env.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share")
+        base = os.path.join(data, "kura", "pydeps")
+    with open(lock, "rb") as f:
+        digest = hashlib.sha256(f.read()).hexdigest()[:16]
+    return os.path.join(base, f"{digest}-cp{sys.version_info[0]}{sys.version_info[1]}")
+
+
+def setup_command(here: str) -> str:
+    return f'python3 -IS "{os.path.join(here, "_kura_run.py")}" --setup-pydeps'
+
+
+def setup_pydeps(here: str) -> int:
+    """Install hooks/pydeps.txt into its own directory with uv: hashes required, wheels only."""
+    lock = os.path.join(here, PYDEPS_LOCK)
+    if not os.path.isfile(lock):
+        sys.stderr.write(f"[kura] {lock} does not exist; this plugin needs no Python packages.\n")
+        return 1
+    target = pydeps_dir(lock, dict(os.environ))
+    if os.path.isdir(target):
+        print(f"[kura] already installed: {target}")
+        return 0
+    uv = shutil.which("uv")
+    if not uv:
+        sys.stderr.write("[kura] uv is not on PATH; install it (for example `mise use -g uv`) and rerun.\n")
+        return 1
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    tmp = f"{target}.tmp-{os.getpid()}"
+    cmd = [
+        uv, "pip", "install", "--quiet", "--require-hashes", "--no-deps", "--only-binary", ":all:",
+        "--python", sys.executable, "--target", tmp, "-r", lock,
+    ]
+    try:
+        p = subprocess.run(cmd, check=False)
+        if p.returncode != 0:
+            sys.stderr.write(f"[kura] uv pip install failed with exit {p.returncode}\n")
+            return 1
+        os.rename(tmp, target)  # the directory appears complete or not at all
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    print(f"[kura] installed: {target}")
+    return 0
+
+
+def add_pydeps(here: str, gate: str) -> tuple[bool, str]:
+    """Put the plugin's packages on sys.path. Returns (ok, message for a missing install)."""
+    lock = os.path.join(here, PYDEPS_LOCK)
+    try:
+        target = pydeps_dir(lock, dict(os.environ))
+    except OSError as e:
+        return False, f"[kura] cannot read {lock}: {e}\n"
+    if not os.path.isdir(target):
+        return False, (
+            f"[kura] This hook needs Python packages that are not installed yet ({target}).\n"
+            f"Ask the user to run, outside the agent:\n  {setup_command(here)}\n"
+            "Until then this security gate blocks the call.\n"
+        )
+    sys.path.append(target)
+    return True, ""
+
+
+def parse_flags(argv: list[str]) -> tuple[dict, list[str]]:
+    """Leading runner flags; the first other word is the core."""
+    flags: dict = {"gate": "advisory", "agents": None, "pydeps": False}
+    while argv:
+        if argv[0] == "--gate" and len(argv) >= 2:
+            flags["gate"], argv = argv[1], argv[2:]
+        elif argv[0] == "--agents" and len(argv) >= 2:
+            flags["agents"], argv = set(argv[1].split(",")), argv[2:]
+        elif argv[0] == "--pydeps":
+            flags["pydeps"], argv = True, argv[1:]
+        else:
+            break
+    return flags, argv
 
 
 def crash_result(gate: str, event: str, err: str) -> tuple[int, str, str]:
@@ -242,13 +339,14 @@ def run_core(core: str, args: list[str], stdin_text: str) -> tuple[int, str, str
     """
     if not is_python(core):
         try:
-            p = subprocess.run(shell_argv(core, args), input=stdin_text, capture_output=True, text=True, check=False)
+            p = subprocess.run(shell_argv(core, args), input=stdin_text.encode("utf-8", "surrogateescape"), capture_output=True, check=False)
         except OSError as e:
             return CRASHED, "", f"[kura] cannot start hook core: {e}\n"
-        return p.returncode, p.stdout, p.stderr
+        return p.returncode, p.stdout.decode("utf-8", "replace"), p.stderr.decode("utf-8", "replace")
     out_b, err_b = io.BytesIO(), io.BytesIO()
     saved = sys.stdin, sys.stdout, sys.stderr, sys.argv
-    sys.stdin = io.TextIOWrapper(io.BytesIO(stdin_text.encode()), encoding="utf-8")
+    # surrogateescape round-trips stdin bytes that are not UTF-8, so the core sees what was sent.
+    sys.stdin = io.TextIOWrapper(io.BytesIO(stdin_text.encode("utf-8", "surrogateescape")), encoding="utf-8", errors="surrogateescape")
     sys.stdout = io.TextIOWrapper(out_b, encoding="utf-8", write_through=True)
     sys.stderr = io.TextIOWrapper(err_b, encoding="utf-8", write_through=True)
     sys.argv = [core, *args]
@@ -329,16 +427,29 @@ def combine(results: list[tuple[int, str, str]]) -> tuple[int, str, str]:
 
 
 def main(argv: list[str]) -> int:
-    gate = "advisory"
-    if len(argv) >= 2 and argv[0] == "--gate":
-        gate, argv = argv[1], argv[2:]
-    if not argv:
-        sys.stderr.write("usage: _kura_run.py [--gate security|advisory] core.py [args...]\n")
-        return 2 if gate == "security" else 0
     here = os.path.dirname(os.path.abspath(__file__))
+    if argv == ["--setup-pydeps"]:
+        return setup_pydeps(here)
+    flags, argv = parse_flags(argv)
+    gate = flags["gate"]
+    if not argv:
+        sys.stderr.write(
+            "usage: _kura_run.py [--gate security|advisory] [--agents a,b] [--pydeps] core.py [args...]\n"
+            "       _kura_run.py --setup-pydeps\n"
+        )
+        return 2 if gate == "security" else 0
     core = argv[0] if os.path.isabs(argv[0]) else os.path.join(here, argv[0])
     args = argv[1:]
     agent = detect_agent(dict(os.environ))
+    if flags["agents"] is not None and agent not in flags["agents"]:
+        return 0
+    if flags["pydeps"]:
+        ok, message = add_pydeps(here, gate)
+        if not ok:
+            if gate != "security":
+                return 0
+            sys.stderr.write(message)
+            return 2
 
     if agent == "claude":
         if not is_python(core):
@@ -358,7 +469,7 @@ def main(argv: list[str]) -> int:
             return 2 if gate == "security" else 0
         return 0
 
-    raw = sys.stdin.read()
+    raw = sys.stdin.buffer.read().decode("utf-8", "surrogateescape")
     try:
         payload = json.loads(raw)
     except ValueError:

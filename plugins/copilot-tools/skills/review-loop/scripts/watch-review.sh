@@ -54,7 +54,24 @@ watch_interval="${WATCH_INTERVAL:-15}"
 call_timeout="${CALL_TIMEOUT:-120}"
 err_log=$(mktemp "${TMPDIR:-/tmp}/watch-review.XXXXXX") \
   || { echo "POLL_ERROR=could not create the stderr log"; exit 2; }
-trap 'rm -f "${err_log}"' EXIT
+out_file=$(mktemp "${TMPDIR:-/tmp}/watch-review-out.XXXXXX") \
+  || { rm -f "${err_log}"; echo "POLL_ERROR=could not create the call output file"; exit 2; }
+trap 'rm -f "${err_log}" "${out_file}"' EXIT
+# on_signal <number>: stops the GitHub call in flight (bounded kills its process group on TERM),
+# then exits. The trap runs at once because bounded waits with the `wait` builtin, which a trapped
+# signal interrupts; a shell blocked reading a $(...) instead defers HUP/INT/TERM until the call
+# returns (bash 3.2, stock macOS), which left the call running for up to CALL_TIMEOUT.
+call_pid=""
+on_signal() {
+  if [ -n "${call_pid}" ]; then
+    kill -TERM "${call_pid}" 2>/dev/null
+    wait "${call_pid}" 2>/dev/null
+  fi
+  exit $((128 + $1))
+}
+trap 'on_signal 1' HUP
+trap 'on_signal 2' INT
+trap 'on_signal 15' TERM
 exec 2>"${err_log}"
 copilot_re='^(copilot-pull-request-reviewer|copilot)\[bot\]$'
 
@@ -87,13 +104,15 @@ fail() {
   finish 2 error "POLL_ERROR=$1${last:+ (stderr: ${last})}"
 }
 
-# bounded <cmd...>: runs cmd in its own session, relays its stdout and exits with its status. If
-# cmd, or any process that still holds its stdout, runs past CALL_TIMEOUT seconds, bounded kills
-# cmd's process group, stops reading and exits 124 at once, so a holder outside that group cannot
-# keep the call open. On HUP, INT or TERM, and within a second after its parent shell exits,
-# bounded kills the group in the same way. gh api has no timeout flag and stock macOS has no
-# timeout(1).
+# bounded <cmd...>: runs cmd in its own session, writes its stdout to ${out_file} and returns its
+# status. If cmd, or any process that still holds its stdout, runs past CALL_TIMEOUT seconds,
+# bounded kills cmd's process group, stops reading and exits 124 at once, so a holder outside that
+# group cannot keep the call open. On HUP, INT or TERM, and within a second after its parent shell
+# exits, bounded kills the group in the same way. gh api has no timeout flag and stock macOS has no
+# timeout(1). Call it as a plain command, never inside $(...), and read ${out_file} afterwards:
+# the helper runs in the background and is waited for, so on_signal can stop it immediately.
 bounded() {
+  local rc
   : >"${err_log}"
   python3 -c 'import os, signal, subprocess, sys, time
 def stop(signum, frame):
@@ -122,7 +141,11 @@ except BaseException:
     p.wait()
     raise
 sys.stdout.buffer.write(out)
-sys.exit(p.returncode)' "${call_timeout}" "$@"
+sys.exit(p.returncode)' "${call_timeout}" "$@" >"${out_file}" &
+  call_pid=$!
+  wait "${call_pid}"; rc=$?
+  call_pid=""
+  return "${rc}"
 }
 
 # timed_out <status> <call>: fails with the timeout detail when <status> is bounded's 124.
@@ -131,8 +154,9 @@ timed_out() { [ "$1" -ne 124 ] || fail "$2 timed out after ${call_timeout}s"; }
 # check_heads: sets `branch`; fails unless the live PR head and the local HEAD equal head_sha.
 check_heads() {
   local pr_head live_head local_head rc
-  pr_head=$(bounded "${GH}" api --hostname github.com "repos/${owner}/${repo}/pulls/${pr}" \
-    --jq '[.head.ref, .head.sha] | @tsv'); rc=$?
+  bounded "${GH}" api --hostname github.com "repos/${owner}/${repo}/pulls/${pr}" \
+    --jq '[.head.ref, .head.sha] | @tsv'; rc=$?
+  pr_head=$(<"${out_file}")
   timed_out "${rc}" "gh api pulls/${pr}"
   [ "${rc}" -eq 0 ] || fail "could not read the PR head"
   IFS=$'\t' read -r branch live_head <<<"${pr_head}"
@@ -146,8 +170,9 @@ check_heads
 # poll_set -> sets REVIEWS to the poll's current-head review array; fails on a poll error.
 poll_set() {
   local out rc
-  out=$(bounded env MAX_POLLS=4 bash "${script_dir}/poll-reviews.sh" "${owner}" "${repo}" \
-    "${pr}" "${baseline}" "${head_sha}"); rc=$?
+  bounded env MAX_POLLS=4 bash "${script_dir}/poll-reviews.sh" "${owner}" "${repo}" \
+    "${pr}" "${baseline}" "${head_sha}"; rc=$?
+  out=$(<"${out_file}")
   timed_out "${rc}" poll-reviews.sh
   [ "${rc}" -eq 0 ] || fail "${out#POLL_ERROR=}"
   case "${out}" in
@@ -164,13 +189,14 @@ has_copilot() {
 run_state=none run_conclusion="" run_done_at=0
 while :; do
   if [ "${run_id}" = null ]; then
-    out=$(bounded bash "${script_dir}/check-copilot-run.sh" "${owner}" "${repo}" "${branch}" \
-      "${head_sha}")
+    bounded bash "${script_dir}/check-copilot-run.sh" "${owner}" "${repo}" "${branch}" \
+      "${head_sha}"; rc=$?
   else
-    out=$(bounded bash "${script_dir}/check-copilot-run.sh" "${owner}" "${repo}" --run-id \
-      "${run_id}" "${head_sha}")
+    bounded bash "${script_dir}/check-copilot-run.sh" "${owner}" "${repo}" --run-id \
+      "${run_id}" "${head_sha}"; rc=$?
   fi
-  timed_out "$?" check-copilot-run.sh
+  out=$(<"${out_file}")
+  timed_out "${rc}" check-copilot-run.sh
   case "${out}" in
     NO_RUN) ;;
     RUN_ACTIVE\ *|RUN_COMPLETED\ *)
@@ -198,8 +224,9 @@ while :; do
       <<<"${REVIEWS}") || fail "could not union review ids"
     out='[]'
     for id in $(jq -r '.[].id' <<<"${packet}"); do
-      raw=$(bounded bash "${script_dir}/review-comments.sh" "${owner}" "${repo}" "${pr}" "${id}")
+      bounded bash "${script_dir}/review-comments.sh" "${owner}" "${repo}" "${pr}" "${id}"
       rc=$?
+      raw=$(<"${out_file}")
       timed_out "${rc}" review-comments.sh
       [ "${rc}" -eq 0 ] || fail "review-comments.sh failed for review ${id}"
       comments=$(jq -sc '.' <<<"${raw}") || fail "unparseable comments for review ${id}"

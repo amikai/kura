@@ -1,0 +1,16 @@
+{
+  "id": "step6-plain-streak-below-limit-does-not-terminate",
+  "source": "Negative control for step6-plain-no-progress-streak-terminates. The comparison is `>=`, and a stop rule that fires one round early ends a loop that was still making progress -- the failure the round-cap and streak rules are both meant to bound, inverted. Same inputs as the terminating trace except the streak is one below the limit, and a new review is waiting: the answer must be the ordinary new_review advance, not a terminate.",
+  "decision": "step6_plain_mode_stop_rules",
+  "input": {
+    "round": 9,
+    "round_cap": 40,
+    "no_progress_streak": 2,
+    "no_progress_limit": 3,
+    "poll": "new_reviews"
+  },
+  "expected": {
+    "decision": "NOT_CONVERGED",
+    "reason": "new_review"
+  }
+}

@@ -108,7 +108,7 @@ kura 的 hook 核心照 Claude Code 的 hook 協定寫；runner 負責把 Codex�
 
 - 注入內容裡的動態值（日期、計數、session id）放輸出尾端，穩定文字在前，保住 prompt cache。
 - Stop 或需要乾淨 `additionalContext` 的 hook 用 `type: command` 加 shell 提早退出，不用 `type: prompt`。
-- hook 要叫模型判斷時，先抄既有接法（home-manager `conf.d/agent-hooks/ask_explainer.py` 用 `claude -p --safe-mode --tools ""`，約 1K tokens），payload 設 `temperature: 0`；換判官模型要重驗 fixture 基準，不為了變綠弱化 fixture。
+- hook 要叫模型判斷時，先抄既有接法（kura `plugins/agent-guard/hooks/ask_explainer.py` 用 `claude -p --safe-mode --tools ""`，約 1K tokens），payload 設 `temperature: 0`；換判官模型要重驗 fixture 基準，不為了變綠弱化 fixture。
 
 ## 踩過的坑
 

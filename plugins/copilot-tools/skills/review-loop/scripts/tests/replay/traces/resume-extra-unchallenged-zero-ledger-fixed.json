@@ -1,0 +1,16 @@
+{
+  "id": "resume-extra-unchallenged-zero-ledger-fixed",
+  "source": "SKILL.md resume checks: an unchallenged current-round extra commit dispatches the challenger even when processed_reviews exists and the current-round ledger is empty.",
+  "decision": "resume_extra_commits",
+  "input": {
+    "phase": "fixed",
+    "processed_reviews_present": true,
+    "current_round_ledger_rows": 0,
+    "unresolved_defer": false,
+    "unrecorded_commit": false,
+    "unchallenged_extra": true,
+    "refuted_extra_leaf_depths": [],
+    "all_extras_proceeding": false
+  },
+  "expected": {"decision": "CHALLENGE_EXTRA"}
+}

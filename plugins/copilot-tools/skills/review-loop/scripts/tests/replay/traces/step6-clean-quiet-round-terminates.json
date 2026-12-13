@@ -1,0 +1,20 @@
+{
+  "id": "step6-clean-quiet-round-terminates",
+  "source": "terminate-gate.sh's --deep happy path, which SKILL.md Step 6 routes as TERMINATE_CONVERGED -> termination handoff: a quiet round (Step 1's monitor reported an evidenced quiet window, so --deep runs) whose single-shot guard poll is also quiet, whose CI reads green, whose sweep reports unresolved=0 foreign=0 foreign_human=0 with no SWEEP_INCOMPLETE line, and where some processed review -- found walking the processed ids newest-first, not necessarily the newest (PR #260) -- was made against the live head. ci 'green' here mirrors scripts/tests/fixtures/check_runs_green.json's single check run (conclusion 'success'), as opposed to check_runs_failing.json's mixed failure/stale/action_required set.",
+  "decision": "step6_termination_gate",
+  "input": {
+    "round": 7,
+    "round_cap": 40,
+    "poll": "quiet",
+    "ci": "green",
+    "unresolved": 0,
+    "foreign": 0,
+    "foreign_human": 0,
+    "sweep_incomplete": false,
+    "head_live": "sha-quiet-round-head",
+    "head_reviewed": "sha-quiet-round-head"
+  },
+  "expected": {
+    "decision": "TERMINATE_CONVERGED"
+  }
+}

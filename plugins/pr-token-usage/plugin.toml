@@ -1,0 +1,9 @@
+name = "pr-token-usage"
+version = "0.1.0"
+description = "把 PR head branch 的 Claude Code token 用量統計成 PR 留言：先預覽，使用者明確同意後才貼出，貼出內容與預覽完全相同。需要 gh 已登入與 python3。"
+category = "development"
+keywords = ["github", "pull-request", "token-usage", "claude-code", "gh-cli"]
+license = "MIT"
+# The skill runs its script through ${CLAUDE_PLUGIN_ROOT}, which pi does not set; it counts Claude Code
+# session records (~/.claude or $CLAUDE_CONFIG_DIR) whichever agent runs it.
+targets = ["claude", "codex", "grok"]

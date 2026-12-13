@@ -1,0 +1,16 @@
+{
+  "id": "resume-extra-double-refuted-lineage-pauses",
+  "source": "SKILL.md resume checks: an unresolved extra-commit leaf at REFUTED depth two reaches the existing double-REFUTED pause instead of an automatic third attempt.",
+  "decision": "resume_extra_commits",
+  "input": {
+    "phase": "fixed",
+    "processed_reviews_present": true,
+    "current_round_ledger_rows": 0,
+    "unresolved_defer": false,
+    "unrecorded_commit": false,
+    "unchallenged_extra": false,
+    "refuted_extra_leaf_depths": [2],
+    "all_extras_proceeding": false
+  },
+  "expected": {"decision": "PAUSE_DOUBLE_REFUTED"}
+}

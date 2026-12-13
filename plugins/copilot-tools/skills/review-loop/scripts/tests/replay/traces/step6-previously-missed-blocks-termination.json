@@ -1,0 +1,22 @@
+{
+  "id": "step6-previously-missed-blocks-termination",
+  "source": "Copilot reports findings in code unchanged since its last review only under the overview's Previously missed section, never as an inline thread, so the round's packet can be empty while those findings are open. Everything else here is clean and the reviewed head is the live head; terminate-gate.sh's review-overview.sh read finds Copilot overviews of that head that mention Previously missed and refuses convergence.",
+  "decision": "step6_termination_gate",
+  "input": {
+    "round": 3,
+    "round_cap": 40,
+    "poll": "quiet",
+    "ci": "green",
+    "unresolved": 0,
+    "foreign": 0,
+    "foreign_human": 0,
+    "sweep_incomplete": false,
+    "head_live": "sha-live",
+    "head_reviewed": "sha-live",
+    "previously_missed": 2
+  },
+  "expected": {
+    "decision": "NOT_CONVERGED",
+    "reason": "previously_missed"
+  }
+}

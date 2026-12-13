@@ -1,0 +1,120 @@
+{
+  "schema": 4,
+  "owner": "charliie-dev",
+  "repo": "meta",
+  "pr": 133,
+  "baseline": 4784346390,
+  "round": 3,
+  "phase": "fixed",
+  "processed_reviews": [
+    {
+      "round": 1,
+      "review_ids": [
+        4784346396
+      ],
+      "new_comment_count": 2,
+      "contract_line_delta": 18,
+      "comments_per_review": 2.0
+    },
+    {
+      "round": 2,
+      "review_ids": [
+        4784350001
+      ],
+      "new_comment_count": 1,
+      "contract_line_delta": 6,
+      "comments_per_review": 1.0
+    },
+    {
+      "round": 3,
+      "review_ids": [
+        4784352222
+      ],
+      "new_comment_count": 1,
+      "contract_line_delta": null,
+      "comments_per_review": null
+    }
+  ],
+  "head_sha": "1111111111111111111111111111111111111111",
+  "loop_start_head": "0000000000000000000000000000000000000000",
+  "session_head": "2222222222222222222222222222222222222222",
+  "run_id": "17012345678",
+  "push_base": "0000000000000000000000000000000000000000",
+  "push_stack": [
+    "1111111111111111111111111111111111111111"
+  ],
+  "ledger": [
+    {
+      "comment_id": 3653090224,
+      "review_id": 4784346396,
+      "round": 1,
+      "source": "copilot",
+      "verdict": "accept",
+      "rationale": "The prose claims a suite size the test file does not have.",
+      "evidence": [
+        "record-commits.bats:23"
+      ],
+      "reply_draft": "Fixed in 3333333333333333333333333333333333333333.",
+      "fix_hint": "Update the suite-size claim to match the current test count.",
+      "commits": [
+        "3333333333333333333333333333333333333333"
+      ],
+      "challenger": [
+        {
+          "commit": "3333333333333333333333333333333333333333",
+          "verdict": "CONFIRMED",
+          "failure_scenario": null,
+          "notes": "matches the file"
+        }
+      ],
+      "reply_posted": true,
+      "resolved": true,
+      "user_decision": null,
+      "risk_override": null
+    },
+    {
+      "comment_id": 3653180620,
+      "review_id": 4784350001,
+      "round": 2,
+      "source": "ghas",
+      "verdict": "refine",
+      "rationale": "The guarantee described no longer holds after round 1's own fix.",
+      "evidence": [
+        "close-phase.sh:48"
+      ],
+      "reply_draft": null,
+      "fix_hint": "Correct the guarantee's wording to match close-phase.sh's actual mapping.",
+      "commits": [
+        "4444444444444444444444444444444444444444",
+        "5555555555555555555555555555555555555555"
+      ],
+      "challenger": [
+        {
+          "commit": "4444444444444444444444444444444444444444",
+          "verdict": "REFUTED",
+          "failure_scenario": "SWEEP_INCOMPLETE case unhandled",
+          "notes": null
+        },
+        {
+          "commit": "5555555555555555555555555555555555555555",
+          "verdict": "CONFIRMED",
+          "failure_scenario": null,
+          "notes": "rework covers SWEEP_INCOMPLETE"
+        }
+      ],
+      "reply_posted": true,
+      "resolved": false,
+      "user_decision": null,
+      "risk_override": null
+    }
+  ],
+  "extra_commits": [
+    {
+      "sha": "6666666666666666666666666666666666666666",
+      "round": 3,
+      "reason": "plugin version bump required by this round's SKILL.md edit",
+      "supersedes": null
+    }
+  ],
+  "updated_at": "2026-08-02T09:12:00Z"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "step3-empty-verdict-array-still-checks-gate",
+  "source": "SKILL.md Step 3, 'Empty verdict array' bullet: an approving/empty review with zero inline comments has nothing to fix, push back on or defer, but must not silently skip Step 5 -- without a fresh clerk verification-only dispatch here, the termination gate would judge against whatever the clerk last determined, possibly several rounds stale, and every later all-approving round would hit this same path.",
+  "decision": "step3_route_verdicts",
+  "input": {
+    "verdicts": []
+  },
+  "expected": {
+    "decision": "EMPTY_VERDICT_PATH"
+  }
+}

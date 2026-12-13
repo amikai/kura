@@ -1,0 +1,4 @@
+# wrap_prose.py --check over-limit prose lines per agent doc; wrap-prose-contract.bats pins them.
+plugins/copilot-tools/agents/loop-summarizer.md	0
+plugins/copilot-tools/agents/review-analyst.md	0
+plugins/copilot-tools/agents/review-challenger.md	0

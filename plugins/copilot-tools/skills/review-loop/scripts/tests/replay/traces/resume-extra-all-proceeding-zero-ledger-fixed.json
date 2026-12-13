@@ -1,0 +1,16 @@
+{
+  "id": "resume-extra-all-proceeding-zero-ledger-fixed",
+  "source": "SKILL.md resume checks: when current-round extras all proceed and no higher-priority work remains, resume through the full Step 5 close rather than verification-only.",
+  "decision": "resume_extra_commits",
+  "input": {
+    "phase": "fixed",
+    "processed_reviews_present": true,
+    "current_round_ledger_rows": 0,
+    "unresolved_defer": false,
+    "unrecorded_commit": false,
+    "unchallenged_extra": false,
+    "refuted_extra_leaf_depths": [],
+    "all_extras_proceeding": true
+  },
+  "expected": {"decision": "FULL_CLOSE"}
+}

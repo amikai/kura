@@ -1,0 +1,12 @@
+{
+  "id": "step4-single-refuted-triggers-rework",
+  "source": "README.md loop diagram / SKILL.md Step 4 pause point 3: a first REFUTED on a row sends the orchestrator back to rework the fix itself, not to a pause -- the pause is reserved for a SECOND REFUTED on the same outstanding item.",
+  "decision": "step4_challenger_route",
+  "input": {
+    "history": ["REFUTED"]
+  },
+  "expected": {
+    "decision": "REWORK",
+    "outstanding_refuted": 1
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "id": "step6-round-cap-beats-a-later-read-failure",
+  "source": "terminate-gate.sh performs its reads one at a time and decides between them: the round-cap check runs immediately after the state read, and the poll, live-head, ci-gate, sweep and review-head reads all come after it. So a run that is AT the cap exits TERMINATE_ROUND_CAP without ever attempting the sweep, and a sweep that would have failed is simply never run. The router used to check `read_error` once, up front, and answered GATE_ERROR source=sweep for exactly this input -- a read failure the script would not have reached, beating a stop condition the script had already decided. This trace is the pair to step6-gate-error-never-reads-as-quiet: that one proves a failed read is never swallowed by a clean-looking round, this one proves it is not invented for a round that ends before the read.",
+  "decision": "step6_termination_gate",
+  "input": {
+    "read_error": "sweep",
+    "round": 40,
+    "round_cap": 40,
+    "poll": "quiet",
+    "ci": "green",
+    "unresolved": 0,
+    "foreign": 0,
+    "foreign_human": 0,
+    "sweep_incomplete": false,
+    "head_live": "sha-head",
+    "head_reviewed": "sha-head"
+  },
+  "expected": {
+    "decision": "TERMINATE_ROUND_CAP",
+    "round": 40,
+    "cap": 40
+  }
+}

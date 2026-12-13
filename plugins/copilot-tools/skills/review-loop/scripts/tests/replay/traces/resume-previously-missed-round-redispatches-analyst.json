@@ -1,0 +1,17 @@
+{
+  "id": "resume-previously-missed-round-redispatches-analyst",
+  "source": "Step 6's previously_missed route seeded this round with comments: [] and was interrupted before its first fix commit, so the round has no ledger rows and no extra_commits. review-overview.sh --findings on the head returns a review that is in this round's processed_reviews entry, so the resume dispatches the analyst again instead of closing an empty round.",
+  "decision": "resume_extra_commits",
+  "input": {
+    "phase": "review-received",
+    "processed_reviews_present": true,
+    "current_round_ledger_rows": 0,
+    "unresolved_defer": false,
+    "unrecorded_commit": false,
+    "unchallenged_extra": false,
+    "refuted_extra_leaf_depths": [],
+    "all_extras_proceeding": false,
+    "overview_of_round_review": true
+  },
+  "expected": {"decision": "REDISPATCH_OVERVIEW_ANALYST"}
+}

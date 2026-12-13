@@ -12,6 +12,7 @@
       "./plugins/agent-update-check/skills",
       "./plugins/cloud-model-update/skills",
       "./plugins/compose-lint/skills",
+      "./plugins/copilot-tools/skills",
       "./plugins/gate-authoring/skills",
       "./plugins/handoff/skills",
       "./plugins/imp/skills",

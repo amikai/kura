@@ -1,0 +1,19 @@
+{
+  "id": "step6-late-state-read-failure",
+  "source": "terminate-gate.sh --deep reads processed_reviews only after poll, CI, and sweep; a failure there is GATE_ERROR source=state",
+  "decision": "step6_termination_gate",
+  "input": {
+    "read_error": {"stage": "state@processed-reviews"},
+    "round": 7,
+    "round_cap": 40,
+    "poll": "quiet",
+    "ci": "green",
+    "unresolved": 0,
+    "foreign": 0,
+    "foreign_human": 0,
+    "sweep_incomplete": false,
+    "head_live": "sha-head",
+    "head_reviewed": "sha-head"
+  },
+  "expected": {"decision": "GATE_ERROR", "source": "state"}
+}

@@ -1,0 +1,16 @@
+{
+  "id": "resume-extra-refuted-forks-rework",
+  "source": "SKILL.md resume checks: independent unresolved fork leaves at REFUTED depth one each re-enter Step 4 without routing their shared ancestor separately.",
+  "decision": "resume_extra_commits",
+  "input": {
+    "phase": "fixed",
+    "processed_reviews_present": true,
+    "current_round_ledger_rows": 0,
+    "unresolved_defer": false,
+    "unrecorded_commit": false,
+    "unchallenged_extra": false,
+    "refuted_extra_leaf_depths": [1, 1],
+    "all_extras_proceeding": false
+  },
+  "expected": {"decision": "REWORK_EXTRA"}
+}

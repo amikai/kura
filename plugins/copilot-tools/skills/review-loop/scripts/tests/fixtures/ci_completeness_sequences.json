@@ -1,0 +1,130 @@
+{
+  "snapshots": {
+    "one": {
+      "check_runs": [{"id": 1, "name": "build", "status": "completed", "conclusion": "success", "details_url": "https://github.com/o/r/actions/runs/111/jobs/1"}],
+      "workflow_runs": [{"id": 111, "name": "build", "status": "completed", "conclusion": "success", "actor": {"login": "someone"}}]
+    },
+    "check_pending": {
+      "check_runs": [
+        {"id": 1, "name": "build", "status": "completed", "conclusion": "success", "details_url": "https://github.com/o/r/actions/runs/111/jobs/1"},
+        {"id": 2, "name": "lint", "status": "queued", "conclusion": null}
+      ],
+      "workflow_runs": [{"id": 111, "name": "build", "status": "completed", "conclusion": "success", "actor": {"login": "someone"}}]
+    },
+    "two_checks": {
+      "check_runs": [
+        {"id": 1, "name": "build", "status": "completed", "conclusion": "success", "details_url": "https://github.com/o/r/actions/runs/111/jobs/1"},
+        {"id": 2, "name": "lint", "status": "completed", "conclusion": "success"}
+      ],
+      "workflow_runs": [{"id": 111, "name": "build", "status": "completed", "conclusion": "success", "actor": {"login": "someone"}}]
+    },
+    "workflow_pending": {
+      "check_runs": [{"id": 1, "name": "build", "status": "completed", "conclusion": "success", "details_url": "https://github.com/o/r/actions/runs/111/jobs/1"}],
+      "workflow_runs": [
+        {"id": 111, "name": "build", "status": "completed", "conclusion": "success", "actor": {"login": "someone"}},
+        {"id": 222, "name": "lint", "status": "queued", "conclusion": null, "actor": {"login": "someone"}}
+      ]
+    },
+    "two_workflows": {
+      "check_runs": [{"id": 1, "name": "build", "status": "completed", "conclusion": "success", "details_url": "https://github.com/o/r/actions/runs/111/jobs/1"}],
+      "workflow_runs": [
+        {"id": 111, "name": "build", "status": "completed", "conclusion": "success", "actor": {"login": "someone"}},
+        {"id": 222, "name": "lint", "status": "completed", "conclusion": "success", "actor": {"login": "someone"}}
+      ]
+    },
+    "replacement_check": {
+      "check_runs": [{"id": 3, "name": "build", "status": "completed", "conclusion": "success", "details_url": "https://github.com/o/r/actions/runs/111/jobs/3"}],
+      "workflow_runs": [{"id": 111, "name": "build", "status": "completed", "conclusion": "success", "actor": {"login": "someone"}}]
+    },
+    "replacement_workflow": {
+      "check_runs": [{"id": 1, "name": "build", "status": "completed", "conclusion": "success"}],
+      "workflow_runs": [{"id": 333, "name": "build", "status": "completed", "conclusion": "success", "actor": {"login": "someone"}}]
+    },
+    "pending_same": {
+      "check_runs": [{"id": 1, "name": "build", "status": "in_progress", "conclusion": null, "details_url": "https://github.com/o/r/actions/runs/111/jobs/1"}],
+      "workflow_runs": [{"id": 111, "name": "build", "status": "completed", "conclusion": "success", "actor": {"login": "someone"}}]
+    },
+    "copilot": {
+      "check_runs": [
+        {"id": 1, "name": "build", "status": "completed", "conclusion": "success", "details_url": "https://github.com/o/r/actions/runs/111/jobs/1"},
+        {"id": 90, "name": "copilot-pull-request-reviewer", "status": "queued", "conclusion": null, "details_url": "https://github.com/o/r/actions/runs/900/jobs/90"}
+      ],
+      "workflow_runs": [
+        {"id": 111, "name": "build", "status": "completed", "conclusion": "success", "actor": {"login": "someone"}},
+        {"id": 900, "name": "Running Copilot Code Review", "status": "in_progress", "conclusion": null, "actor": {"login": "Copilot"}}
+      ]
+    },
+    "copilot_replaced": {
+      "check_runs": [
+        {"id": 91, "name": "copilot-pull-request-reviewer", "status": "queued", "conclusion": null, "details_url": "https://github.com/o/r/actions/runs/901/jobs/91"},
+        {"id": 1, "name": "build", "status": "completed", "conclusion": "success", "details_url": "https://github.com/o/r/actions/runs/111/jobs/1"}
+      ],
+      "workflow_runs": [
+        {"id": 901, "name": "Running Copilot Code Review", "status": "completed", "conclusion": "failure", "actor": {"login": "Copilot"}},
+        {"id": 111, "name": "build", "status": "completed", "conclusion": "success", "actor": {"login": "someone"}}
+      ]
+    },
+    "reordered_workflows": {
+      "check_runs": [{"id": 1, "name": "build", "status": "completed", "conclusion": "success", "details_url": "https://github.com/o/r/actions/runs/111/jobs/1"}],
+      "workflow_runs": [
+        {"id": 222, "name": "lint", "status": "completed", "conclusion": "success", "actor": {"login": "someone"}},
+        {"id": 111, "name": "build", "status": "completed", "conclusion": "success", "actor": {"login": "someone"}}
+      ]
+    },
+    "empty": {"check_runs": [], "workflow_runs": []},
+    "distinct_latest": {
+      "check_runs": [{"id": 1, "name": "build", "status": "completed", "conclusion": "success", "details_url": "https://github.com/o/r/actions/runs/111/jobs/1"}],
+      "workflow_runs": [
+        {"id": 111, "name": "build", "status": "completed", "conclusion": "success", "actor": {"login": "someone"}},
+        {"id": 110, "name": "build", "status": "completed", "conclusion": "failure", "actor": {"login": "someone"}}
+      ]
+    },
+    "distinct_history": {
+      "check_runs": [
+        {"id": 1, "name": "build", "status": "completed", "conclusion": "success", "details_url": "https://github.com/o/r/actions/runs/111/jobs/1"},
+        {"id": 9, "name": "build", "status": "completed", "conclusion": "failure", "details_url": "https://github.com/o/r/actions/runs/110/jobs/9"}
+      ],
+      "workflow_runs": []
+    },
+    "unassociated_failure": {
+      "check_runs": [],
+      "workflow_runs": [{"id": 111, "name": "build", "status": "completed", "conclusion": "failure", "actor": {"login": "someone"}}]
+    },
+    "failed_check": {
+      "check_runs": [{"id": 1, "name": "build", "status": "completed", "conclusion": "failure", "details_url": "https://github.com/o/r/actions/runs/111/jobs/1"}],
+      "workflow_runs": [{"id": 111, "name": "build", "status": "completed", "conclusion": "failure", "actor": {"login": "someone"}}]
+    },
+    "unknown_check": {
+      "check_runs": [{"id": 1, "name": "build", "status": "completed", "conclusion": "quarantined"}],
+      "workflow_runs": []
+    },
+    "unknown_workflow": {
+      "check_runs": [],
+      "workflow_runs": [{"id": 111, "name": "build", "status": "completed", "conclusion": "quarantined", "actor": {"login": "someone"}}]
+    }
+  },
+  "scenarios": {
+    "association": {"polls": ["distinct_latest"], "history": "distinct_history"},
+    "association_gap": {"polls": ["one", "failed_check"], "history": "failed_check"},
+    "association_union": {"polls": ["failed_check"], "history": "empty"},
+    "stable": {"polls": ["one"]},
+    "copilot_growth": {"polls": ["one", "copilot", "copilot_replaced"]},
+    "reordered": {"polls": ["two_workflows", "reordered_workflows", "two_workflows"]},
+    "final_failure": {"polls": ["one", "one", "failed_check"]},
+    "final_unknown": {"polls": ["one", "one", "unknown_workflow"]},
+    "check_growth": {"polls": ["one", "check_pending", "two_checks", "two_checks"]},
+    "workflow_growth": {"polls": ["one", "workflow_pending", "two_workflows", "two_workflows"]},
+    "late_pending": {"polls": ["one", "one", "workflow_pending"]},
+    "check_replacement": {"polls": ["one", "replacement_check", "replacement_check"]},
+    "workflow_replacement": {"polls": ["one", "replacement_workflow", "replacement_workflow"]},
+    "pending_reset": {"polls": ["one", "pending_same", "one", "one"]},
+    "final_check_growth": {"polls": ["one", "one", "two_checks"]},
+    "final_workflow_growth": {"polls": ["one", "one", "two_workflows"]},
+    "empty_grace": {"polls": ["empty"]},
+    "final_after_grace": {"polls": ["empty", "empty", "one"]},
+    "failure": {"polls": ["failed_check"]},
+    "workflow_failure": {"polls": ["unassociated_failure"]},
+    "unknown": {"polls": ["unknown_check"]},
+    "workflow_unknown": {"polls": ["unknown_workflow"]}
+  }
+}

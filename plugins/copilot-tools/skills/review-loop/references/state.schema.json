@@ -1,0 +1,557 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://charliie-dev-meta/copilot-tools/review-loop/state.schema.json",
+  "title": "review-loop state file",
+  "description": "The machine-checkable shape of .git/copilot-review-loop-<pr>.json (or, in a linked worktree, .git/worktrees/<name>/copilot-review-loop-<pr>.json), the review-loop skill's repo-local, never-committed loop state. This schema, together with references/writer-registry.md (which field belongs to which script) and scripts/validate-state.sh (the cross-field invariants a JSON Schema alone cannot express), is now the authoritative description of the state file's shape and field semantics -- SKILL.md's '## State file' section defers to these three artifacts rather than restating them. Every property below carries the single description a consumer should read instead of the ~800 lines of prose this schema was derived from. Derived from what scripts/*.sh actually read and write, cross-checked against that prose, (see references/writer-registry.md for exactly which script owns each write).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "owner",
+    "repo",
+    "pr",
+    "baseline",
+    "round",
+    "phase"
+  ],
+  "properties": {
+    "schema": {
+      "type": "integer",
+      "const": 4,
+      "description": "Schema revision marker required by validate-state.sh. Round-zero creation writes 4 and no later writer changes it."
+    },
+    "owner": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 39,
+      "pattern": "^(?!.*--)[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?(?![\\s\\S])",
+      "description": "API-canonical github.com owner path segment from `canonical-repo.sh` output. Written only during round-zero creation and never rewritten."
+    },
+    "repo": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9_.-]+(?![\\s\\S])",
+      "not": {
+        "pattern": "^\\.+(?![\\s\\S])"
+      },
+      "description": "API-canonical github.com repository path segment from `canonical-repo.sh` output. Dot-prefixed names such as `.github` are legal; dot-only and encoded or separator-bearing values are not."
+    },
+    "pr": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The PR number this state file tracks. Same load-bearing/round-zero-only write rule as `owner` -- see that field's description."
+    },
+    "baseline": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The review-id cutoff used by ordinary id-greater-than-baseline polls. Round-zero initialization records the current maximum; close-round-metrics.sh advances it from processed review IDs and never moves it backward."
+    },
+    "round": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The current round number, 1-based. Written by create-state.sh (1) and advance-round.sh (round + 1 when round N+1 starts); seed-round.sh only writes `round` into ledger rows / processed_reviews entries, from a round argument it is given. The advance must land BEFORE recording that round's extra_commits: record-extra-commit.sh refuses an entry whose round does not equal this field's current value."
+    },
+    "processed_reviews": {
+      "type": "array",
+      "description": "Top-level, orchestrator-owned list, one entry per round, that exists so `baseline`'s advance never depends on ledger rows existing at all -- an approving/empty review seeds zero ledger rows but still gets an entry here. Seeded at Step 2 from every review id in that round's packet (comments or not), not from the analyst's verdict array. Idempotent on resume: re-entry unions new review ids into an existing round's entry rather than duplicating it.",
+      "items": {
+        "$ref": "#/$defs/processedReviewsEntry"
+      }
+    },
+    "head_sha": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{40}$",
+      "description": "The exact PR head whose review is being processed or awaited. Round-zero hydration initializes it, push-round.sh advances it after a push is verified on the remote, and sync-pr-head.sh sets it to the live PR head on a head-moved route, with or without a fast-forward."
+    },
+    "phase": {
+      "type": "string",
+      "enum": [
+        "watching",
+        "review-received",
+        "quiet",
+        "error",
+        "fixed",
+        "round-closed",
+        "ci-failed"
+      ],
+      "description": "The current loop phase. `watching` observes the automatic review for `head_sha`; `review-received`, `quiet`, and `error` are `watch-review.sh` conclusions. `fixed`, `round-closed`, and `ci-failed` are later workflow phases."
+    },
+    "error_detail": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The exact `watch-review.sh` error token and detail when phase is `error`; null at every other time."
+    },
+    "loop_start_head": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$",
+      "description": "The repo HEAD captured once during round-zero state creation. The summarizer uses loop_start_head..HEAD for the session commit range."
+    },
+    "session_head": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$",
+      "description": "The repo HEAD captured at the start of the current round, before that round's first fix commit, for commit reconciliation and per-round metrics."
+    },
+    "run_id": {
+      "type": [
+        "integer",
+        "string",
+        "null"
+      ],
+      "description": "The Copilot Actions run observed for head_sha, or null until current-head discovery succeeds. It is null for each new head (push-round.sh, sync-pr-head.sh) until record-monitor-conclusion.sh binds the discovered run id. It is liveness evidence only; a new review ID on the same head is authoritative."
+    },
+    "push_base": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{40}$",
+      "description": "The remote head sha as it stood immediately before the most recent push. Top-level, written only by push-round.sh, written together with `push_stack` right before `git push` runs. The pair are durable resume anchors. Intrinsic raw repository commit objects and the current fetched head supply the recomputed `push_base..<current head>` range, which is compared against `push_stack` independently of replacement refs or legacy grafts."
+    },
+    "push_stack": {
+      "type": "array",
+      "description": "The exact pushable stack (sorted, deduped, full-40-char shas) that the most recent push validated and sent -- superseded reworked shas and override-marker shas included. Written by push-round.sh together with `push_base`; see that field's description.",
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{40}$"
+      }
+    },
+    "ledger": {
+      "type": "array",
+      "description": "One row per published inline Copilot comment, GHAS finding, or synthetic CI finding verified by this loop. Rows are seeded by seed-round.sh and later fields are owned by the writer registry.",
+      "items": {
+        "$ref": "#/$defs/ledgerRow"
+      }
+    },
+    "extra_commits": {
+      "type": "array",
+      "description": "Top-level array (not a ledger field) for a commit this round genuinely produced that addresses no review comment at all (issue #84) -- e.g. this repo's own CLAUDE.md-mandated plugin version bump. Entries are CREATED only via record-extra-commit.sh, which refuses a sha already listed on any ledger row's `commits` (issue #84's rule stated in the other direction); record-challenger.sh then appends to an existing entry's own `challenger` array and writes nothing else in this container. Absent/empty on a state file that never needed one.",
+      "items": {
+        "$ref": "#/$defs/extraCommitEntry"
+      }
+    },
+    "round_cap": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The persisted round-count stop rule's cap. Written only by terminate-gate.sh's PLAIN mode -- seeded to a default (or the TERMINATE_GATE_ROUND_CAP override) the first time plain mode finds this field absent, then re-persisted verbatim on every later plain-mode call. --deep mode reads it to re-check the cap but never writes it."
+    },
+    "no_progress_limit": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The persisted no-progress-streak stop rule's limit. Written only by terminate-gate.sh's PLAIN mode -- seeded to a default (or the TERMINATE_GATE_NO_PROGRESS_LIMIT override) the first time plain mode finds this field absent, then re-persisted verbatim on every later plain-mode call. --deep mode never reads or writes it."
+    },
+    "no_progress_streak": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The current count of consecutive rounds terminate-gate.sh's PLAIN mode has scored as no-progress. Written only by terminate-gate.sh's PLAIN mode, once per round (see no_progress_scored_round). --deep mode never reads or writes it."
+    },
+    "no_progress_scored_round": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The round number terminate-gate.sh's PLAIN mode last updated no_progress_streak for -- makes that update idempotent across repeated plain-mode calls for a round that has not actually advanced. Written only by terminate-gate.sh's PLAIN mode. --deep mode never reads or writes it."
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC ISO-8601 timestamp of the most recent write to this file by any script THAT MAINTAINS IT. Every bundled writer sets it in the same pass as its own substantive write, with one deliberate exception: push-round.sh writes `head_sha` and `push_base`/`push_stack` without touching it, so this timestamp can lag those fields. references/writer-registry.md's `updated_at` row is the single source for that writer set and is mechanically checked in both directions. Nothing in the loop reads this field to make a decision, it is an audit/staleness signal. There is no dedicated 'updated_at owner' -- it is whichever MAINTAINING script last touched the file."
+    }
+  },
+  "$defs": {
+    "processedReviewsEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "round",
+        "review_ids"
+      ],
+      "properties": {
+        "round": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Which round this entry belongs to."
+        },
+        "review_ids": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": "Every unique positive review id (comments or not) this round's packet carried, as of Step 2 seeding -- read from every review in the packet, never from the analyst's verdict array, so an all-approving review still lands here with zero corresponding ledger rows."
+        },
+        "new_comment_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Written at Step 2: the count of this round's ledger rows excluding `source: \"ci\"` rows. terminate-gate.sh's no-progress comparison reads this raw count, cross-multiplied against `review_ids | length` rather than compared as a stored rate (issue #76); close-round-metrics.sh also reads it as `comments_per_review`'s numerator."
+        },
+        "contract_line_delta": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Written at Step 6 round close by close-round-metrics.sh: signed line delta over the contract pathspecs passed to it, between this round's `session_head` and `head_sha`. `null` until that write happens."
+        },
+        "comments_per_review": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Written at Step 6 round close by close-round-metrics.sh: `new_comment_count` normalized by this round's review count, rounded. The VALUE is for reporting -- the raw count is inflated by how many accumulated reviews a round happens to process at once, not by how much unresolved feedback exists. Its PRESENCE on the previous round's entry is decision-grade: that is what terminate-gate.sh's `comparable:` gate tests, so the write must not be dropped. `null` until that write happens."
+        },
+        "reemit_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "No script writes this tally; a present value validates as a non-negative integer. Absent means 0."
+        }
+      }
+    },
+    "ledgerRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "comment_id",
+        "round",
+        "source",
+        "verdict"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "source": {
+                "enum": [
+                  "copilot",
+                  "ghas"
+                ]
+              }
+            },
+            "required": [
+              "source"
+            ]
+          },
+          "then": {
+            "properties": {
+              "comment_id": {
+                "oneOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]*$"
+                  }
+                ]
+              },
+              "verdict": {
+                "enum": [
+                  "accept",
+                  "refine",
+                  "push-back",
+                  "defer",
+                  "followup",
+                  "external-fix"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "source": {
+                "const": "ci"
+              }
+            },
+            "required": [
+              "source"
+            ]
+          },
+          "then": {
+            "properties": {
+              "comment_id": {
+                "type": "string",
+                "pattern": "^ci-check-[1-9][0-9]*$"
+              },
+              "verdict": {
+                "const": "ci-fix"
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "comment_id": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$"
+            },
+            {
+              "type": "string",
+              "pattern": "^ci-check-[1-9][0-9]*$"
+            }
+          ],
+          "description": "Canonical row identity. Published Copilot and GHAS rows use a positive decimal; CI rows use `ci-check-<positive-check-run-id>`. The ledgerRow conditionals bind each form to its legal source and verdict."
+        },
+        "review_id": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "The GitHub review this comment belongs to, joined and cross-checked by seed-round.sh against the review-scoped API endpoint in both directions (a comment carried under the wrong review, or one the packet omitted, is a SEED_ERROR, not silently corrected). A `source: \"ci\"` row is NOT an exception: SKILL.md's CI sub-round requires the synthetic CI-fix elements to hang off the round's real Copilot review, and seed-round.sh applies the same positive-integer requirement to every verdict element's review_id regardless of source -- a null there is a SEED_ERROR, not a supported shape. The `null` branch of the type union is therefore unreachable from any bundled writer; narrowing it is tracked separately."
+        },
+        "round": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Which round produced this row's verdict -- distinct from the top-level `round`, which is the loop's current round."
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "copilot",
+            "ghas",
+            "ci"
+          ],
+          "description": "`\"copilot\"` and `\"ghas\"` are derived by seed-round.sh from the published comment review author. `\"ci\"` is reserved for synthetic CI-fix rows."
+        },
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "accept",
+            "refine",
+            "push-back",
+            "defer",
+            "followup",
+            "external-fix",
+            "ci-fix"
+          ],
+          "description": "The analyst's (or, for a `source: \"ci\"` row, the CI-fix packet's) triage outcome. `\"defer\"` is overwritten to the user's picked executable verdict (accept/refine/push-back) in the same write that records `user_decision` -- `verdict` reads `\"defer\"` only while the row is genuinely undecided (the resume checks depend on that). A row whose second challenger REFUTED was overridden by the user's explicit 'accept the risk' choice (see `risk_override` below) keeps its ORIGINAL accept/refine verdict -- that override is never recorded as, and must never be read as, a resolved defer (issue #111)."
+        },
+        "rationale": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The analyst's (or CI-fix packet's) reasoning for the verdict. `null`/absent when none was supplied -- seed-round.sh writes `(.rationale // null)` uniformly across every optional analyst field, so null is ordinary output rather than an edge case."
+        },
+        "evidence": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Supporting evidence strings (file:line references, quoted behaviour, etc.) backing the verdict. `null`/absent when the analyst supplied none -- seed-round.sh writes `(.evidence // null)`, and only the `external-fix` arm requires a non-empty one. Elements are non-empty: both validate-state.sh and seed-round.sh's `evidence_ok` already reject an empty string."
+        },
+        "reply_draft": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The reply text that reply-round.sh posts to the thread, initially drafted by the analyst at Step 2. A pause-point-1 pick may supply it in the same record-decision.sh install that converts a threaded `defer` to `push-back`, because a deferred row is not required to carry a draft and `reply-resolve.sh` refuses a threaded row without one. When this round's Step 4 fix or challenger evidence invalidates a threaded current-round row's seeded draft, `update-reply-draft.sh` replaces only that affected row before Step 5; it requires the state file's current round, a unique matching row, and a `copilot`/`ghas` source. record-decision.sh's `drop` kind writes the double-REFUTED drop-the-fix replacement in the same install as the push-back verdict. `null`/absent on a verdict with nothing to reply about."
+        },
+        "fix_hint": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The analyst's concrete fix direction, present on `accept`/`refine`/`ci-fix` verdicts (Step 4's starting point) and `null`/absent on every verdict with nothing to fix (`push-back`/`defer`/`followup`/`external-fix`)."
+        },
+        "issue_draft": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 1
+            },
+            "body": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "title",
+            "body"
+          ],
+          "description": "Present only on a `followup` verdict's new-issue case -- exactly one of `issue_draft`/`issue_reuse_url` is ever present, never both, never neither."
+        },
+        "issue_reuse_url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^https://github\\.com/(?![A-Za-z0-9-]*--)[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?/[A-Za-z0-9_.-]*[A-Za-z0-9_-][A-Za-z0-9_.-]*/issues/[1-9][0-9]*(?![\\s\\S])",
+          "description": "Present only on a `followup` reuse case. The schema fixes the canonical GitHub issue URL shape; seed-round.sh and validate-state.sh additionally require the owner/repo segments to equal the state file exactly."
+        },
+        "issue_url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^https://github\\.com/(?![A-Za-z0-9-]*--)[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?/[A-Za-z0-9_.-]*[A-Za-z0-9_-][A-Za-z0-9_.-]*/issues/[1-9][0-9]*(?![\\s\\S])",
+          "description": "Durable completion marker for a `followup` row, written through record-issue-url.sh after an open same-repository issue is verified."
+        },
+        "external_action": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "Present only on an `external-fix` verdict: a non-empty string naming the concrete out-of-repo action (a PR description edit, an issue's metadata, a branch setting) for the orchestrator to perform. Never present alongside `fix_hint`, `issue_draft`, or `issue_reuse_url`."
+        },
+        "external_ref": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Written by record-decision.sh once the action named in `external_action` is done: a short description, with a URL when one exists."
+        },
+        "commits": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{4,40}$"
+          },
+          "description": "Orchestrator-owned (written through record-commits.sh, never by hand): a non-empty array of every commit sha addressing this comment, ordered ancestor-before-descendant by the writer so a later backfill cannot displace the current attempt from the LAST element read by Step 4's proceed derivation and Step 5's pushable stack. A REFUTED commit's rework adds a fresh sha rather than amending it away, so both shas stay recorded. Absent on a verdict that never gets one (`push-back`/`defer`/`followup`/`external-fix`)."
+        },
+        "challenger": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/challengerEntry"
+          },
+          "description": "Append-only, one entry per challenged commit per challenger pass -- written by the orchestrator via record-challenger.sh (the challenger itself is read-only and cannot persist). A comment 'proceeds' when the LATEST entry for `commits`' last element is CONFIRMED; earlier REFUTED entries on superseded commits are historical record, never a block. Absent/empty on a row with no `commits` yet."
+        },
+        "reply_posted": {
+          "type": "boolean",
+          "description": "Set true by reply-resolve.sh as soon as the reply is confirmed posted on the thread -- written separately from, and before, `resolved`, so a resolve failure leaves a recoverable replied-but-unresolved row."
+        },
+        "resolved": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "Set true by reply-resolve.sh once the resolve after a posted reply succeeds; also backfilled (on a clean sweep only) via backfill-resolved.sh for rows still showing `reply_posted` true with `resolved` not yet true. `null`/false/absent otherwise."
+        },
+        "user_decision": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The user's pick when a row genuinely SEEDED as `verdict: \"defer\"` is later resolved -- recorded in the same record-decision.sh install that overwrites this row's own `verdict` to that picked value. `null` on every row that was never a defer. Kept apart from the accept-the-risk override: loop-summarizer.md reads `user_decision != null` as its only marker of a resolved defer (`verdict` is overwritten), so an override written here would report a defer that did not occur and inflate its `Deferred` count. `user_decision` is reserved for the genuine-defer case only; the accept-the-risk case has its own `risk_override` (below), which record-decision.sh's `risk` kind writes and Step 5 reads."
+        },
+        "risk_override": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{4,40}$"
+          },
+          "description": "The exact shas the user explicitly accepted despite a second REFUTED challenger verdict, via Step 4's 'accept the risk' option on a double-REFUTED pause. Written by record-decision.sh's `risk` kind from SKILL.md's Step 4 Accept-the-risk branch; Step 5's override-marker rule reads it to build the clerk's marker, and loop-summarizer.md reports it as an override. Distinct from `user_decision`, which is reserved for a genuine resolved `defer` -- do not write a risk override into `user_decision`, and do not read `user_decision` as evidence of a risk override. `null`/absent on every row that never hit this path. `verdict` on such a row keeps its original `accept`/`refine` value; it is never overwritten to or read as `defer`."
+        }
+      }
+    },
+    "challengerEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "commit",
+        "verdict"
+      ],
+      "properties": {
+        "commit": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{4,40}$",
+          "description": "The sha this challenger pass verdict applies to. `record-challenger.sh` -- the only writer of this container -- normalizes every sha to full 40-char form via `lib.sh`'s strict commit-object resolver before writing, so a freshly recorded entry is always full-length. The 4-40 `pattern` above is the tolerance floor for a hand-written or pre-normalization value, NOT a licence to write a new abbreviated one; do not tighten it to 40 without a migration for older entries. (The abbreviated-sha incident on PR #68 / issue #101 was in `ledger[].commits`, which is why THAT field's 4-40 pattern is correct; it does not establish short values here.) `null` only on a migrated legacy scalar `challenger` value ('unknown commit'), never on a freshly recorded entry."
+        },
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "CONFIRMED",
+            "REFUTED"
+          ],
+          "description": "The challenger's verdict for this commit. A third value, `SKIPPED`, existed briefly and was removed; a state file old enough to carry one is handled by re-challenging that commit, not by this schema tolerating the value -- `SKIPPED` is deliberately NOT in this enum."
+        },
+        "failure_scenario": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "On a REFUTED verdict, the concrete scenario the challenger constructed to refute the fix. `null` on a CONFIRMED verdict (nothing to describe) or when genuinely absent."
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Free-text notes from the challenger pass, either verdict."
+        }
+      }
+    },
+    "extraCommitEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sha",
+        "round",
+        "reason"
+      ],
+      "properties": {
+        "sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$",
+          "description": "Full 40-char commit sha, normalized by record-extra-commit.sh -- never written abbreviated or by hand."
+        },
+        "round": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The round this commit belongs to -- record-extra-commit.sh requires it to equal the state file's own top-level `round` at write time (issue #89), because pushable-stack.sh and close-round-metrics.sh filter `extra_commits` by the current round."
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Short human-readable note on why this commit exists (e.g. 'required plugin version bump') -- there is no other record of it. Also what review-challenger.md treats as the challenger's `claim` for this commit."
+        },
+        "challenger": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/challengerEntry"
+          },
+          "description": "Absent until record-challenger.sh first appends to it; identical shape and append-only semantics to a ledger row's own `challenger` array (see that field's description)."
+        },
+        "supersedes": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{40}$",
+          "description": "The sha of the earlier extra_commits entry this entry reworks; `null` when it is not a rework of one. Cross-entry semantics, enforced by validate-state.sh and independently by pushable-stack.sh because JSON Schema cannot express them: the link must match exactly one distinct target under either-side prefix comparison, the target must have the same round, and it must appear earlier in the array. Earlier-target ordering makes every sanctioned graph acyclic while allowing multiple later entries to supersede one target (valid forks). Gives a flat array the lineage a ledger row gets from its own commits array. Issue #92; for who writes and reads it, see references/writer-registry.md."
+        }
+      }
+    }
+  }
+}

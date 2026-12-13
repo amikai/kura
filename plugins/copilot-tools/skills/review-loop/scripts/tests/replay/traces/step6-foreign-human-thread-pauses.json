@@ -1,0 +1,21 @@
+{
+  "id": "step6-foreign-human-thread-pauses",
+  "source": "terminate-gate.sh's first sweep-fact branch, routed by SKILL.md Step 6 to pause point 7: an unresolved thread owned by a HUMAN can never clear itself, because poll-reviews.sh filters to bot logins and seed-round.sh rejects a non-bot reviewer, so the loop can neither process that review nor watch for it. The gate stops and says so rather than spinning. foreign_human is checked ahead of every other sweep fact -- before sweep_incomplete and before both count branches -- which this trace isolates by giving the same read a non-zero unresolved/foreign count as well: the human thread must win the label.",
+  "decision": "step6_termination_gate",
+  "input": {
+    "round": 7,
+    "round_cap": 40,
+    "poll": "quiet",
+    "ci": "green",
+    "unresolved": 1,
+    "foreign": 1,
+    "foreign_human": 1,
+    "sweep_incomplete": false,
+    "head_live": "sha-head",
+    "head_reviewed": "sha-head"
+  },
+  "expected": {
+    "decision": "PAUSE_HUMAN_THREAD",
+    "threads": 1
+  }
+}

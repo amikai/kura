@@ -1,0 +1,12 @@
+{
+  "id": "step4-rework-supersedes-refuted-a94305d-54f19f6",
+  "source": "SKILL.md's own worked example (State file section, ledger/commits discussion): a real chain from this PR's history -- a comment addressed by commit a94305d (challenger REFUTED), reworked into 54f19f6 (challenger CONFIRMED). The comment proceeds, and a94305d's REFUTED entry stays in the array as superseded history rather than blocking anything, because a CONFIRMED rework resets the outstanding count.",
+  "decision": "step4_challenger_route",
+  "input": {
+    "history": ["REFUTED", "CONFIRMED"]
+  },
+  "expected": {
+    "decision": "PROCEED",
+    "outstanding_refuted": 0
+  }
+}

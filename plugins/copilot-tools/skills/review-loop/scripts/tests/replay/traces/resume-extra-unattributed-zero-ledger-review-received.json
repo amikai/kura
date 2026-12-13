@@ -1,0 +1,16 @@
+{
+  "id": "resume-extra-unattributed-zero-ledger-review-received",
+  "source": "SKILL.md resume commit reconciliation: after row attribution, an unattributed commit pauses for user classification as a ledger-backed miss, a comment-less current-round commit, or outside/not safely attributable; the exact push range is never silently narrowed.",
+  "decision": "resume_extra_commits",
+  "input": {
+    "phase": "review-received",
+    "processed_reviews_present": true,
+    "current_round_ledger_rows": 0,
+    "unresolved_defer": false,
+    "unrecorded_commit": true,
+    "unchallenged_extra": true,
+    "refuted_extra_leaf_depths": [],
+    "all_extras_proceeding": false
+  },
+  "expected": {"decision": "PAUSE_UNATTRIBUTED_COMMIT"}
+}

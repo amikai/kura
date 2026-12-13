@@ -1,0 +1,22 @@
+{
+  "id": "step6-round-cap-terminates-a-clean-round",
+  "source": "terminate-gate.sh's round cap, one of the two stop rules this program added because the loop had neither a round ceiling nor a no-progress condition anywhere -- its only stopping rule was 'keep going until quiet'. The cap is checked FIRST, ahead of the grace poll and every read below it, so a loop at the ceiling stops without spending another round's worth of API reads. It terminates with its own reason rather than pausing for permission: SKILL.md Step 6 routes TERMINATE_ROUND_CAP straight to the termination handoff. This trace puts a round at exactly the cap with a round that would otherwise be perfectly ordinary and still converging (poll quiet, CI green, nothing unresolved), so what it pins is the cap firing at all rather than the cap agreeing with some other stop condition.",
+  "decision": "step6_termination_gate",
+  "input": {
+    "round": 40,
+    "round_cap": 40,
+    "poll": "quiet",
+    "ci": "green",
+    "unresolved": 0,
+    "foreign": 0,
+    "foreign_human": 0,
+    "sweep_incomplete": false,
+    "head_live": "sha-head",
+    "head_reviewed": "sha-head"
+  },
+  "expected": {
+    "decision": "TERMINATE_ROUND_CAP",
+    "round": 40,
+    "cap": 40
+  }
+}

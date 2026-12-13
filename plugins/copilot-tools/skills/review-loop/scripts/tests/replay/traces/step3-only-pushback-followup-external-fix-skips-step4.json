@@ -1,0 +1,11 @@
+{
+  "id": "step3-only-pushback-followup-external-fix-skips-step4",
+  "source": "SKILL.md Step 3, 'Only push-back/followup/external-fix items' bullet: with no accept/refine row in the round, there is nothing for Step 4 to fix or challenge, so the round goes straight to Step 5 (the clerk files issues/replies/resolves).",
+  "decision": "step3_route_verdicts",
+  "input": {
+    "verdicts": ["push-back", "followup", "external-fix"]
+  },
+  "expected": {
+    "decision": "SKIP_TO_STEP5"
+  }
+}

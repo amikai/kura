@@ -1,0 +1,13 @@
+{
+  "id": "step6-ci-decision-beats-live-head-reread-failure",
+  "source": "terminate-gate.sh decides ci_pending before the convergence live-head reread",
+  "decision": "step6_termination_gate",
+  "input": {
+    "read_error": {"stage": "live-head@reread"},
+    "round": 7,
+    "round_cap": 40,
+    "poll": "quiet",
+    "ci": "pending"
+  },
+  "expected": {"decision": "NOT_CONVERGED", "reason": "ci_pending"}
+}

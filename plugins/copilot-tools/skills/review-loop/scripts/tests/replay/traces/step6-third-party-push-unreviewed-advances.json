@@ -1,0 +1,21 @@
+{
+  "id": "step6-third-party-push-unreviewed-advances",
+  "source": "The protection the dropped state-head comparison was really providing, shown surviving without it (issue #118). Same third-party push as step6-third-party-push-already-reviewed-terminates, but this time nothing has reviewed the new commit: no review in processed_reviews was made against it (the newest was made against what THIS round pushed), so head_reviewed settles on that earlier sha while head_live names the third party's. terminate-gate.sh reads the live head itself and walks review-head.sh's answers for the processed review ids newest-first; none equals the live head, so it reports head_unreviewed and Step 6 advances the round to get the new content reviewed. This is the trace that would go red if someone 'simplified' the gate down to a single head read.",
+  "decision": "step6_termination_gate",
+  "input": {
+    "round": 7,
+    "round_cap": 40,
+    "poll": "quiet",
+    "ci": "green",
+    "unresolved": 0,
+    "foreign": 0,
+    "foreign_human": 0,
+    "sweep_incomplete": false,
+    "head_live": "sha-third-party-commit",
+    "head_reviewed": "sha-this-round-pushed"
+  },
+  "expected": {
+    "decision": "NOT_CONVERGED",
+    "reason": "head_unreviewed"
+  }
+}

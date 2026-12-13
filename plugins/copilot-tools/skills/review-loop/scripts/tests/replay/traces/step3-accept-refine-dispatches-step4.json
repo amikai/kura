@@ -1,0 +1,11 @@
+{
+  "id": "step3-accept-refine-dispatches-step4",
+  "source": "SKILL.md Step 3, 'accept / refine items exist' bullet: Step 4 runs whenever the round has at least one accept/refine row, even when the same round also carries followup/push-back/external-fix rows that will separately wait for Step 5.",
+  "decision": "step3_route_verdicts",
+  "input": {
+    "verdicts": ["accept", "followup", "push-back"]
+  },
+  "expected": {
+    "decision": "DISPATCH_STEP4"
+  }
+}

@@ -75,7 +75,13 @@ class Fixture(unittest.TestCase):
         self.tmp = self.root / "tmp"
         self.tmp.mkdir()
         self.targets = ROOT / "config" / "agent-guard" / "prod-targets.toml"
+        # The PreToolUse command is ask_explainer wrapping pre_tool_use.py; its documented off
+        # switch keeps these decision tests from calling `claude -p` (test_ask_explainer covers it).
+        explainer_state = self.root / "explainer-state"
+        explainer_state.mkdir()
+        (explainer_state / "ask-explainer.disabled").touch()
         self.env = {
+            "ASK_EXPLAINER_STATE_DIR": str(explainer_state),
             "HOME": str(self.home),
             "TMPDIR": str(self.tmp),
             "XDG_STATE_HOME": str(self.root / "state"),

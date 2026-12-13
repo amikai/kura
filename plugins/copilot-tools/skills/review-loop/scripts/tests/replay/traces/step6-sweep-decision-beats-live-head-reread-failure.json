@@ -1,0 +1,17 @@
+{
+  "id": "step6-sweep-decision-beats-live-head-reread-failure",
+  "source": "terminate-gate.sh decides sweep_incomplete before review-head and the convergence live-head reread",
+  "decision": "step6_termination_gate",
+  "input": {
+    "read_error": {"stage": "live-head@reread"},
+    "round": 7,
+    "round_cap": 40,
+    "poll": "quiet",
+    "ci": "green",
+    "unresolved": 1,
+    "foreign": 0,
+    "foreign_human": 0,
+    "sweep_incomplete": true
+  },
+  "expected": {"decision": "NOT_CONVERGED", "reason": "sweep_incomplete"}
+}

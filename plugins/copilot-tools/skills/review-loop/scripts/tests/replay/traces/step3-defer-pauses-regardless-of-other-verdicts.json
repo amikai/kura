@@ -1,0 +1,11 @@
+{
+  "id": "step3-defer-pauses-regardless-of-other-verdicts",
+  "source": "SKILL.md Step 3, 'Any defer' bullet: a defer anywhere in the round's verdict array pauses for the user, and the analyst's options/trade-offs are presented alongside a one-line status of the rest of the round -- this is not something the orchestrator gets to route around because other rows in the same round already look actionable.",
+  "decision": "step3_route_verdicts",
+  "input": {
+    "verdicts": ["accept", "defer", "push-back"]
+  },
+  "expected": {
+    "decision": "PAUSE_DEFER"
+  }
+}

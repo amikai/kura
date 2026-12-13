@@ -1,0 +1,19 @@
+{
+  "name": "copilot-tools",
+  "version": "0.5.112",
+  "description": "Tools for working with GitHub Copilot's PR review. /copilot-tools:review-loop observes ruleset-triggered Copilot and GitHub Advanced Security reviews through specialized subagents, verifies every published finding, applies accepted fixes, and converges when no new comments remain, no Copilot overview of the head mentions Previously missed, CI is green, all threads are resolved and GHAS is clear; it also stops, with a summary, at its round cap, its no-progress guard, or a user interrupt.",
+  "author": {
+    "name": "charliie-dev"
+  },
+  "homepage": "https://github.com/charliie-dev/kura/tree/main/plugins/copilot-tools",
+  "repository": "https://github.com/charliie-dev/kura",
+  "license": "MIT",
+  "keywords": [
+    "copilot",
+    "github",
+    "pr-review",
+    "code-review",
+    "review-loop",
+    "github-advanced-security"
+  ]
+}

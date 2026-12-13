@@ -5,6 +5,11 @@ python = "3.13"
 # pr-review's report projection declares markdown-it-py inline and runs under `uv run --script`;
 # its test re-executes itself under uv when the interpreter lacks the package.
 uv = "latest"
+# copilot-tools' review-loop suite (bats) drives its scripts with jq, git and python3 against stubs.
+"aqua:bats-core/bats-core" = "1.14.0"
+"aqua:jqlang/jq" = "latest"
+# seed-round.bats greps SKILL.md with rg; the ubuntu runner does not ship ripgrep.
+"aqua:BurntSushi/ripgrep" = "latest"
 # The bashka plugin's tests run this pinned release against its fixed policy (the tests check the
 # binary's SHA256 per platform). Linux takes the static musl build the hashes were taken from.
 [tools."github:dmtrKovalenko/bashka"]
@@ -43,6 +48,19 @@ python3 -IS tests/test_build.py
 for t in plugins/*/tests/test_*.py; do
   python3 -IS "$t"
 done
+# Plugin bats suites run from the repo root (the contract tests use repo-root-relative paths).
+# POSIX sh only: mise runs tasks with `sh`, which is dash on Linux (no arrays), and renders `run`
+# through Tera, where a brace-hash opens a comment. Plugin paths contain no spaces.
+bats_dirs=""
+for d in plugins/*/skills/*/scripts/tests plugins/*/tests; do
+  if [ -d "$d" ] && [ -n "$(find "$d" -name '*.bats' -print -quit)" ]; then
+    bats_dirs="$bats_dirs $d"
+  fi
+done
+if [ -n "$bats_dirs" ]; then
+  # shellcheck disable=SC2086 # word splitting into one argument per directory is intended
+  bats --recursive $bats_dirs
+fi
 '''
 
 [tasks."install:codex-agents"]

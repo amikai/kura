@@ -1,0 +1,5 @@
+[{"check_runs":[
+  {"name":"Socket Security","status":"completed","conclusion":"success","id":10,"details_url":"https://github.com/o/r/actions/runs/100/jobs/1"},
+  {"name":"copilot-pull-request-reviewer","status":"queued","conclusion":null,"id":998,"details_url":"https://example.com/impostor/998"},
+  {"name":"copilot-pull-request-reviewer","status":"queued","conclusion":null,"id":999}
+]}]

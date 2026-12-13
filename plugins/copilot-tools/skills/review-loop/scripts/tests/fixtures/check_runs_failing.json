@@ -1,0 +1,5 @@
+[{"check_runs":[
+  {"name":"unit-tests","status":"completed","conclusion":"failure","id":555,"details_url":"https://github.com/o/r/actions/runs/555/jobs/1","html_url":"https://github.com/o/r/runs/555"},
+  {"name":"flaky-scan","status":"completed","conclusion":"stale","id":777,"details_url":"https://github.com/o/r/actions/runs/777/jobs/1","html_url":"https://github.com/o/r/runs/777"},
+  {"name":"third-party-ci","status":"completed","conclusion":"action_required","id":3,"details_url":"https://thirdparty.example.com/checks/3","html_url":"https://thirdparty.example.com/checks/3"}
+]}]

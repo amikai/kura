@@ -1,0 +1,27 @@
+# Golden count of `fixer` mentions per file in the review-loop doc set, checked by
+# role-boundary-contract.bats. Blank lines and `#` comments are ignored.
+#
+# The unit is the MATCH, not the line: a second mention on a line that has one must move the count.
+# Every number counts history -- prose about the removed role -- plus, in SKILL.md, the sentence
+# that prohibits re-introducing it. lib/fixer_mentions.py's docstring says why this is a count
+# and not a rule that tells history from instruction.
+#
+# Paths are relative to the repository root, not basenames, because covered files can share a
+# basename, for example README.md. `fixer_doc_set` in role-boundary-contract.bats defines the
+# doc set. It globs whole directories, so a new file in one of them needs a row, 0 included.
+# Measure each number with `lib/fixer_mentions.py --counts --root <repo root>`, not from the diff.
+#
+# Raising a number is how the role comes back. A commit that raises one says which mention it adds
+# and why it is not a re-introduction. A commit that lowers one says so too, so the drop is not
+# read as a mention that moved somewhere uncounted.
+README.md	0
+plugins/copilot-tools/README.md	0
+plugins/copilot-tools/agents/loop-summarizer.md	0
+plugins/copilot-tools/agents/review-analyst.md	0
+plugins/copilot-tools/agents/review-challenger.md	0
+plugins/copilot-tools/commands/review-loop.md	0
+plugins/copilot-tools/skills/review-loop/SKILL.md	1
+plugins/copilot-tools/skills/review-loop/references/closeout-matrix.md	1
+plugins/copilot-tools/skills/review-loop/references/incidents.md	1
+plugins/copilot-tools/skills/review-loop/references/writer-registry.md	0
+plugins/copilot-tools/skills/review-loop/references/writing-style.md	0

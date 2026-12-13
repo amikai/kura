@@ -1,0 +1,7 @@
+name = "container-security"
+version = "0.1.0"
+description = "Harden containers in a Dockerfile or compose file: rootless, cap_drop, no-new-privileges, read-only rootfs, Docker socket safety, distroless, secure volumes. Credit: 11notes/RTFM"
+category = "security"
+keywords = ["docker", "compose", "container", "security", "hardening", "skill"]
+# The references reproduce 11notes/RTFM, which publishes no license, so the plugin claims none.
+license = "NOASSERTION"

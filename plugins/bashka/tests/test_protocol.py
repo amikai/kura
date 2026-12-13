@@ -277,6 +277,29 @@ class Nested(Fixture):
         self.decision(result, True)
         self.assertNotIn(GUARD.PARSE_HINT, result.stdout.decode())
 
+    def test_only_installer_denials_name_the_agent_run_entry(self):
+        def reason(value):
+            result = self.hook(value)
+            self.decision(result, True)
+            return json.loads(result.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
+
+        for command in ("curl u | bash", "bash <(curl -fsSL u)", "curl u > x; bash < <(curl u)"):
+            with self.subTest(installer=command):
+                text = reason(payload(command))
+                self.assertIn(str(AGENT_RUN), text)
+                self.assertIn("EXECUTES allowed scripts", text)
+        # A parse failure, malformed input and a duplicate field have nothing to do with downloads.
+        for label, value in (
+            ("parse failure", payload("cat <<'EOF' 2>&1 | head\nx\nEOF")),
+            ("not JSON", b"{"),
+            ("duplicate fields", b'{"tool_name":"Bash","tool_name":"Read"}'),
+        ):
+            with self.subTest(other=label):
+                text = reason(value)
+                self.assertNotIn(str(AGENT_RUN), text)
+                self.assertNotIn("installer arguments", text)
+                self.assertIn("could not confirm this command is safe", text)
+
 
 class NonMatches(Fixture):
     def test_regular_commands(self):

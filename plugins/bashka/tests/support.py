@@ -79,6 +79,17 @@ def load_guard():
     return load_module("bashka_pre_tool_use", HOOKS / "pre_tool_use.py")
 
 
+_INSTALLER_REASONS: frozenset[str] | None = None
+
+
+def installer_reasons() -> frozenset[str]:
+    """pre_tool_use.INSTALLER_REASONS, loaded once: the deny causes that name the agent-run entry."""
+    global _INSTALLER_REASONS
+    if _INSTALLER_REASONS is None:
+        _INSTALLER_REASONS = load_guard().INSTALLER_REASONS
+    return _INSTALLER_REASONS
+
+
 def hook_command(event: str, matcher: str = "Bash", script: str = "pre_tool_use.py", agents: str | None = None) -> list[str]:
     """argv of the hooks.json command for (event, matcher, script), `python3` -> this interpreter."""
     spec = json.loads((HOOKS / "hooks.json").read_text(encoding="utf-8"))
@@ -190,9 +201,18 @@ class Fixture(unittest.TestCase):
         self.assertEqual(output["hookEventName"], "PreToolUse")
         self.assertEqual(output["permissionDecision"], "deny")
         reason = output["permissionDecisionReason"]
-        self.assertIn(shlex.quote(str(AGENT_RUN)), reason)
-        self.assertIn("EXECUTES allowed scripts", reason)
-        self.assertIn("read-only analysis", reason)
+        if not reason.startswith("Bashka guard: "):
+            return  # Policy guard denies carry their own fixes, never the installer entry.
+        cause = reason[len("Bashka guard: ") :].split(". ", 1)[0]
+        if cause in installer_reasons():
+            self.assertIn(shlex.quote(str(AGENT_RUN)), reason)
+            self.assertIn("EXECUTES allowed scripts", reason)
+            self.assertIn("read-only analysis", reason)
+        else:
+            # Only installer denies name the entry; anything else must not read as "go download".
+            self.assertNotIn(str(AGENT_RUN), reason)
+            self.assertNotIn("EXECUTES allowed scripts", reason)
+            self.assertIn("could not confirm this command is safe", reason)
 
     def commands(self, commands, denied):
         for command in commands:

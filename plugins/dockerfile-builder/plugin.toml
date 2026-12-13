@@ -1,0 +1,7 @@
+name = "dockerfile-builder"
+version = "0.1.0"
+description = "Build secure, minimal, production-ready Dockerfiles: multi-stage, rootless, distroless, pinned images. Credit: 11notes/RTFM"
+category = "development"
+keywords = ["docker", "dockerfile", "container", "rootless", "distroless", "skill"]
+# The references reproduce 11notes/RTFM, which publishes no license, so the plugin claims none.
+license = "NOASSERTION"

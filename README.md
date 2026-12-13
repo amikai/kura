@@ -120,6 +120,32 @@ Plugin-level `pydeps = "tree-sitter"` copies `lib/pydeps/tree-sitter.txt` (gener
 `tree-sitter.in` with `uv pip compile --generate-hashes`) into `hooks/pydeps.txt`.
 `mise run setup:pydeps` installs every plugin's lock; `mise run test` runs it first.
 
+## Skill evals
+
+Some plugins carry `evals/<case>/` suites for `claude plugin eval`
+(https://code.claude.com/docs/en/plugin-evals): each case is a `prompt.md` (the user's request
+plus run limits) and `graders/*.md`. A skill gets two kinds of case:
+
+- should fire: a request phrased the way a user types it, graded by `tool_used: Skill` and, where
+  the result is checkable, a `regex` on the answer;
+- should not fire: a near miss that belongs to another skill, graded by a `tool_used: Skill` with
+  `min: 0`, `max: 0` and `arm: both`.
+
+They run on this machine only, on your own Claude Code login, and cost model usage
+(cases × runs agent runs, twice with the baseline). `tests/test_evals.py` checks their shape
+offline in `mise run test`; the graders are all free (`tool_used`, `regex`), so no judge model is
+called.
+
+```sh
+mise run eval compose-lint         # plugin loaded only: trigger and outcome scores
+mise run eval:delta compose-lint   # with and without the plugin: the delta the skill adds
+```
+
+Both pin `--model claude-opus-5-5` and a cost ceiling (3 and 6 USD). Add
+`--judge-model <model>` to the command if a case gains an `llm` grader. Results land in
+`plugins/<p>/evals/results/`, which git ignores. Suites so far: compose-lint, gate-authoring,
+handoff (trigger only: delivering a handoff needs Rex).
+
 ## License
 
 MIT. Plugins adapted from other projects carry their upstream license beside the code

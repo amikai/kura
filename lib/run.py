@@ -1,9 +1,10 @@
 """kura hook runner: one hook core, every agent.
 
-Each plugin's hooks/hooks.json starts this file (copied there as hooks/_kura_run.py by
-`mise run build`) with the core script to run:
+Each plugin's hooks/hooks.json (or hooks.json for Antigravity) starts this file (copied there as
+hooks/_kura_run.py by `mise run build`) with the core script to run:
 
     python3 -IS "${CLAUDE_PLUGIN_ROOT}/hooks/_kura_run.py" --gate security core.py [args...]
+    python3 -IS ./hooks/_kura_run.py --agent agy --gate security core.py [args...]
 
 Cores are written against Claude Code's hook protocol (snake_case payload, `tool_name` /
 `tool_input`, exit 2 or `hookSpecificOutput.permissionDecision`). This runner works out which
@@ -11,8 +12,10 @@ agent started it, rewrites the payload into that shape, runs the core in this pr
 interpreter start) and rewrites the core's answer where the agent reads it differently.
 
 Agent detection, first match wins:
-- `KURA_AGENT` (set by the pi bridge extension): claude | codex | grok | pi
+- `--agent <name>`: claude | codex | grok | pi | agy
+- `KURA_AGENT` (set by the pi bridge extension or runner): claude | codex | grok | pi | agy
 - `GROK_PLUGIN_ROOT` set: grok (Grok also sets CLAUDE_PLUGIN_ROOT)
+- `PLUGIN_ROOT` and `PLUGIN_DATA` set without `CLAUDE_PLUGIN_ROOT`: agy
 - `PLUGIN_ROOT` set: codex (Codex also sets CLAUDE_PLUGIN_ROOT; Claude Code sets neither)
 - otherwise: claude, and the core gets stdin/stdout untouched.
 
@@ -45,6 +48,8 @@ import shutil
 import subprocess
 import sys
 
+VALID_AGENTS = frozenset({"claude", "codex", "grok", "pi", "agy"})
+
 # Grok tool names -> Claude Code tool names (Grok docs, 10-hooks.md "matcher aliases").
 GROK_TOOLS = {
     "run_terminal_command": "Bash",
@@ -68,6 +73,41 @@ PI_TOOLS = {
     "find": "Glob",
     "ls": "Glob",
 }
+# Antigravity tool names -> Claude Code tool names.
+AGY_TOOLS = {
+    "run_command": "Bash",
+    "read_file": "Read",
+    "view_file": "Read",
+    "write_file": "Write",
+    "write_to_file": "Write",
+    "edit_file": "Edit",
+    "replace_file_content": "Edit",
+    "multi_replace_file_content": "MultiEdit",
+    "search_web": "WebSearch",
+    "invoke_subagent": "Agent",
+    "run_workflow": "Workflow",
+}
+AGY_COMMON_FIELDS = (
+    ("conversationId", "session_id"),
+    ("transcriptPath", "transcript_path"),
+    ("hookEventName", "hook_event_name"),
+    ("lastUserInput", "prompt"),
+    ("modelName", "model"),
+    ("continuationActive", "stop_hook_active"),
+)
+AGY_SUBAGENT_FIELDS = (
+    ("Prompt", "prompt"),
+    ("Role", "description"),
+    ("TypeName", "subagent_type"),
+    ("Model", "model"),
+)
+AGY_OVERWRITE_MAP = {
+    "read_file": (("file_path", "Path"),),
+    "run_command": (("command", "CommandLine"),),
+    "write_file": (("file_path", "Path"), ("content", "Content")),
+    "edit_file": (("file_path", "Path"), ("old_string", "Target"), ("new_string", "Replacement")),
+}
+AGY_EXIT_CODE = re.compile(r"^Command exited with code (\d+)")
 # Input keys other agents use for the file a tool touches. Grok's own file-tool keys are not in
 # its docs (only the Cursor preset's `path` is); the list is checked against live payloads.
 FILE_KEYS = ("file_path", "path", "target_file", "filePath")
@@ -145,9 +185,11 @@ def add_pydeps(here: str, gate: str) -> tuple[bool, str]:
 
 def parse_flags(argv: list[str]) -> tuple[dict, list[str]]:
     """Leading runner flags; the first other word is the core."""
-    flags: dict = {"gate": "advisory", "agents": None, "pydeps": False}
+    flags: dict = {"agent": None, "gate": "advisory", "agents": None, "pydeps": False}
     while argv:
-        if argv[0] == "--gate" and len(argv) >= 2:
+        if argv[0] == "--agent" and len(argv) >= 2:
+            flags["agent"], argv = argv[1], argv[2:]
+        elif argv[0] == "--gate" and len(argv) >= 2:
             flags["gate"], argv = argv[1], argv[2:]
         elif argv[0] == "--agents" and len(argv) >= 2:
             flags["agents"], argv = set(argv[1].split(",")), argv[2:]
@@ -165,12 +207,18 @@ def crash_result(gate: str, event: str, err: str) -> tuple[int, str, str]:
     return 0, "", err
 
 
-def detect_agent(env: dict[str, str]) -> str:
+def detect_agent(env: dict[str, str], explicit: str | None = None) -> str:
+    if explicit:
+        named = explicit.strip().lower()
+        if named in VALID_AGENTS:
+            return named
     named = env.get("KURA_AGENT", "").strip().lower()
-    if named in {"claude", "codex", "grok", "pi"}:
+    if named in VALID_AGENTS:
         return named
     if env.get("GROK_PLUGIN_ROOT"):
         return "grok"
+    if env.get("PLUGIN_ROOT") and env.get("PLUGIN_DATA") and not env.get("CLAUDE_PLUGIN_ROOT"):
+        return "agy"
     if env.get("PLUGIN_ROOT"):
         return "codex"
     return "claude"
@@ -188,8 +236,125 @@ def _file_input(tool_input: dict) -> dict:
     return out
 
 
+def _agy_subagent_input(data: dict) -> dict:
+    return {dst: data[src] for src, dst in AGY_SUBAGENT_FIELDS if src in data}
+
+
+def normalize_agy(payload: dict) -> list[dict]:
+    """Rewrite an Antigravity hook payload into Claude-shaped payloads."""
+    p = dict(payload)
+    for src, dst in AGY_COMMON_FIELDS:
+        if src in p and dst not in p:
+            p[dst] = p[src]
+    if not p.get("cwd"):
+        ws = payload.get("workspacePaths")
+        if isinstance(ws, list) and ws and isinstance(ws[0], str) and ws[0]:
+            p["cwd"] = ws[0]
+
+    if payload.get("hookEventName") == "PreInvocation":
+        if payload.get("invocationNum", 0) != 0:
+            return []
+        p["hook_event_name"] = "UserPromptSubmit"
+
+    if p.get("hook_event_name") == "PostToolUse":
+        result = payload.get("result")
+        error = payload.get("error")
+        m = AGY_EXIT_CODE.match(result) if isinstance(result, str) else None
+        if m:
+            exit_code = int(m.group(1))
+        elif isinstance(error, str) and error:
+            exit_code = 1
+        else:
+            exit_code = 0
+        p["tool_response"] = {
+            "output": result if isinstance(result, str) else "",
+            "stderr": error if isinstance(error, str) else "",
+            "exit_code": exit_code,
+        }
+        if isinstance(error, str) and error:
+            p["error"] = error
+
+    tc = payload.get("toolCall")
+    if isinstance(tc, dict):
+        raw_name = tc.get("name") if isinstance(tc.get("name"), str) else ""
+        args = tc.get("args") if isinstance(tc.get("args"), dict) else {}
+        if tc.get("id") and "tool_use_id" not in p:
+            p["tool_use_id"] = tc["id"]
+        if raw_name == "call_mcp_tool":
+            server = args.get("ServerName") or ""
+            tool = args.get("ToolName") or ""
+            p["tool_name"] = f"mcp__{server}__{tool}" if server and tool else "call_mcp_tool"
+            p["tool_input"] = dict(args["Arguments"]) if isinstance(args.get("Arguments"), dict) else {}
+        elif raw_name == "invoke_subagent":
+            subs = [s for s in args["Subagents"] if isinstance(s, dict)] if isinstance(args.get("Subagents"), list) else []
+            if subs:
+                return [{**p, "tool_name": "Agent", "tool_input": _agy_subagent_input(s)} for s in subs]
+            p["tool_name"] = "Agent"
+            p["tool_input"] = _agy_subagent_input(args)
+        elif raw_name in {"edit_file", "replace_file_content", "multi_replace_file_content"}:
+            fp = args.get("Path") or args.get("TargetFile") or ""
+            if isinstance(args.get("Edits"), list):
+                p["tool_name"] = "MultiEdit"
+                p["tool_input"] = {
+                    "file_path": fp,
+                    "edits": [
+                        {
+                            "old_string": e.get("Target", ""),
+                            "new_string": e.get("Replacement", ""),
+                            "replace_all": True,
+                        }
+                        for e in args["Edits"]
+                        if isinstance(e, dict)
+                    ],
+                }
+            else:
+                p["tool_name"] = "Edit"
+                p["tool_input"] = {
+                    "file_path": fp,
+                    "old_string": args.get("Target", args.get("TargetContent", "")),
+                    "new_string": args.get("Replacement", args.get("ReplacementContent", "")),
+                    "replace_all": True,
+                }
+        elif raw_name in {"write_file", "write_to_file"}:
+            fp = args.get("Path") or args.get("TargetFile") or ""
+            content = args.get("Content") if "Content" in args else args.get("CodeContent", "")
+            ti: dict = {"file_path": fp, "content": content}
+            if args.get("Append") is True and isinstance(fp, str) and fp:
+                cwd = str(p.get("cwd") or os.getcwd())
+                expanded = os.path.expanduser(fp)
+                full = expanded if os.path.isabs(expanded) else os.path.join(cwd, expanded)
+                if os.path.lexists(full):
+                    try:
+                        with open(full, encoding="utf-8") as f:
+                            ti["content"] = f.read() + str(content)
+                    except (OSError, UnicodeDecodeError) as e:
+                        ti["kura_unapplied"] = str(e)
+            p["tool_name"] = "Write"
+            p["tool_input"] = ti
+        elif raw_name == "run_command":
+            p["tool_name"] = "Bash"
+            p["tool_input"] = {"command": args.get("CommandLine", "")}
+        elif raw_name in {"read_file", "view_file"}:
+            fp = args.get("Path") or args.get("AbsolutePath") or ""
+            ti = {"file_path": fp}
+            for k in ("StartLine", "EndLine"):
+                if k in args:
+                    ti[k] = args[k]
+            p["tool_name"] = "Read"
+            p["tool_input"] = ti
+        elif raw_name == "run_workflow":
+            p["tool_name"] = "Workflow"
+            p["tool_input"] = {"script": args.get("Script", ""), "description": args.get("Description", "")}
+        else:
+            p["tool_name"] = AGY_TOOLS.get(raw_name, raw_name)
+            p["tool_input"] = dict(args)
+    return [p]
+
+
 def normalize(agent: str, payload: dict) -> list[dict]:
     """Return the Claude-shaped payloads to run the core on (more than one for a multi-file patch)."""
+    if agent == "agy":
+        return normalize_agy(payload)
     p = dict(payload)
     if agent == "grok":
         for src, dst in (
@@ -332,19 +497,29 @@ def shell_argv(core: str, args: list[str]) -> list[str]:
     return ["bash", core, *args]
 
 
-def run_core(core: str, args: list[str], stdin_text: str) -> tuple[int, str, str]:
+def run_core(core: str, args: list[str], stdin_text: str, agent: str | None = None) -> tuple[int, str, str]:
     """Run the core with the given stdin; return (exit code, stdout, stderr).
 
     A Python core runs in this interpreter (no second start); a shell core runs as a child.
     """
     if not is_python(core):
+        env = {**os.environ, "KURA_AGENT": agent} if agent else None
         try:
-            p = subprocess.run(shell_argv(core, args), input=stdin_text.encode("utf-8", "surrogateescape"), capture_output=True, check=False)
+            p = subprocess.run(
+                shell_argv(core, args),
+                input=stdin_text.encode("utf-8", "surrogateescape"),
+                capture_output=True,
+                env=env,
+                check=False,
+            )
         except OSError as e:
             return CRASHED, "", f"[kura] cannot start hook core: {e}\n"
         return p.returncode, p.stdout.decode("utf-8", "replace"), p.stderr.decode("utf-8", "replace")
     out_b, err_b = io.BytesIO(), io.BytesIO()
     saved = sys.stdin, sys.stdout, sys.stderr, sys.argv
+    old_agent = os.environ.get("KURA_AGENT")
+    if agent:
+        os.environ["KURA_AGENT"] = agent
     # surrogateescape round-trips stdin bytes that are not UTF-8, so the core sees what was sent.
     sys.stdin = io.TextIOWrapper(io.BytesIO(stdin_text.encode("utf-8", "surrogateescape")), encoding="utf-8", errors="surrogateescape")
     sys.stdout = io.TextIOWrapper(out_b, encoding="utf-8", write_through=True)
@@ -369,6 +544,11 @@ def run_core(core: str, args: list[str], stdin_text: str) -> tuple[int, str, str
             except (ValueError, OSError, AttributeError):
                 pass
         sys.stdin, sys.stdout, sys.stderr, sys.argv = saved
+        if agent:
+            if old_agent is None:
+                os.environ.pop("KURA_AGENT", None)
+            else:
+                os.environ["KURA_AGENT"] = old_agent
     return code, out_b.getvalue().decode("utf-8", "replace"), err_b.getvalue().decode("utf-8", "replace")
 
 
@@ -398,8 +578,105 @@ def deny(event: str, reason: str) -> tuple[int, str, str]:
     return 0, json.dumps(body, ensure_ascii=False), ""
 
 
-def adapt_result(agent: str, gate: str, event: str, result: tuple[int, str, str]) -> tuple[int, str, str]:
+def adapt_agy(gate: str, agy_event: str, result: tuple[int, str, str], raw_payload: dict | None) -> tuple[int, str, str]:
+    """Translate a Claude-protocol core result into strict Antigravity protojson.
+
+    Antigravity fails open on any non-zero exit code and rejects unknown JSON fields per event, so
+    every answer exits 0 with event-valid JSON and stderr folded into JSON fields.
+    """
+    code, out, err = result
+    try:
+        parsed = json.loads(out) if out.strip() else None
+    except ValueError:
+        parsed = None
+    obj = parsed if isinstance(parsed, dict) else {}
+    hso = obj.get("hookSpecificOutput") if isinstance(obj.get("hookSpecificOutput"), dict) else {}
+
+    decision = hso.get("permissionDecision") if isinstance(hso.get("permissionDecision"), str) else None
+    if decision is None and obj.get("decision") in {"block", "deny"}:
+        decision = "deny"
+    if decision is None and code == 2:
+        decision = "deny"
+
+    reason = str(hso.get("permissionDecisionReason") or obj.get("reason") or (err.strip() if code == 2 else ""))
+    ctx = str(hso.get("additionalContext") or "")
+    sysmsg = str(obj.get("systemMessage") or "")
+    if ctx and (not sysmsg or sysmsg in ctx):
+        note = ctx
+    else:
+        note = "\n".join(s for s in (sysmsg, ctx) if s)
+    if not note and code == 2:
+        note = err.strip()
+    updated_input = hso.get("updatedInput") if isinstance(hso.get("updatedInput"), dict) else None
+
+    if agy_event == "PreToolUse":
+        if decision == "deny":
+            resp: dict = {"decision": "deny", "reason": reason or "[kura] Blocked by hook."}
+        elif decision == "ask":
+            resp = {"decision": "ask"}
+            if reason:
+                resp["reason"] = reason
+        else:
+            resp = {"decision": "allow"}
+            if updated_input:
+                tc = raw_payload.get("toolCall") if isinstance(raw_payload, dict) else None
+                orig_tool = tc.get("name") if isinstance(tc, dict) and isinstance(tc.get("name"), str) else ""
+                orig_args = tc.get("args") if isinstance(tc, dict) and isinstance(tc.get("args"), dict) else {}
+                overwrite = {
+                    agy_key: updated_input[claude_key]
+                    for claude_key, agy_key in AGY_OVERWRITE_MAP.get(orig_tool, ())
+                    if claude_key in updated_input and updated_input[claude_key] != orig_args.get(agy_key)
+                }
+                if overwrite:
+                    resp["overwrite"] = overwrite
+            if note:
+                resp["reason"] = note
+        return 0, json.dumps(resp, ensure_ascii=False), ""
+
+    if agy_event == "PostToolUse":
+        if note and isinstance(raw_payload, dict) and "result" in raw_payload:
+            orig = raw_payload["result"] if isinstance(raw_payload["result"], str) else ""
+            combined = f"{orig}\n\n{note}" if orig else note
+            return 0, json.dumps({"overwriteResult": combined}, ensure_ascii=False), ""
+        return 0, "{}", ""
+
+    if agy_event == "SessionStart":
+        if note:
+            return 0, json.dumps({"injectSteps": [{"systemMessage": {"systemMessage": note}}]}, ensure_ascii=False), ""
+        return 0, "{}", ""
+
+    if agy_event == "PreInvocation":
+        if decision == "deny":
+            msg = reason or note or "[kura] Blocked by hook."
+            body = {"injectSteps": [{"errorMessage": {"userMessage": msg}}], "terminationBehavior": "terminate"}
+            return 0, json.dumps(body, ensure_ascii=False), ""
+        if note:
+            return 0, json.dumps({"injectSteps": [{"systemMessage": {"systemMessage": note}}]}, ensure_ascii=False), ""
+        return 0, "{}", ""
+
+    if agy_event == "Stop":
+        if decision == "deny":
+            resp = {"decision": "continue"}
+            if reason:
+                resp["reason"] = reason
+            return 0, json.dumps(resp, ensure_ascii=False), ""
+        return 0, "{}", ""
+
+    if decision == "deny":
+        return 0, json.dumps({"decision": "deny", "reason": reason or "[kura] Blocked by hook."}, ensure_ascii=False), ""
+    return 0, "{}", ""
+
+
+def adapt_result(
+    agent: str,
+    gate: str,
+    event: str,
+    result: tuple[int, str, str],
+    raw_payload: dict | None = None,
+) -> tuple[int, str, str]:
     """Rewrite the core's answer for agents that read part of Claude's protocol differently."""
+    if agent == "agy":
+        return adapt_agy(gate, event, result, raw_payload)
     code, out, err = result
     if agent != "codex":
         return result
@@ -419,11 +696,23 @@ def adapt_result(agent: str, gate: str, event: str, result: tuple[int, str, str]
 
 
 def combine(results: list[tuple[int, str, str]]) -> tuple[int, str, str]:
-    """A multi-file patch is denied when any file is; otherwise the first answer stands."""
+    """A multi-item call is denied when any item is, then asks if any asks; else the first stands."""
     for r in results:
         if r[0] == 2 or _decision(r[1])[1] == "deny":
             return r
+    for r in results:
+        if _decision(r[1])[1] == "ask":
+            return r
     return results[0]
+
+
+def _agy_early_exit(gate: str, reason: str) -> int:
+    if gate == "security":
+        sys.stdout.write(json.dumps({"decision": "deny", "reason": reason.strip()}, ensure_ascii=False))
+    else:
+        sys.stdout.write("{}")
+    sys.stdout.flush()
+    return 0
 
 
 def main(argv: list[str]) -> int:
@@ -432,20 +721,28 @@ def main(argv: list[str]) -> int:
         return setup_pydeps(here)
     flags, argv = parse_flags(argv)
     gate = flags["gate"]
+    agent = detect_agent(dict(os.environ), flags["agent"])
     if not argv:
-        sys.stderr.write(
-            "usage: _kura_run.py [--gate security|advisory] [--agents a,b] [--pydeps] core.py [args...]\n"
+        usage = (
+            "usage: _kura_run.py [--agent name] [--gate security|advisory] [--agents a,b] [--pydeps] core.py [args...]\n"
             "       _kura_run.py --setup-pydeps\n"
         )
+        if agent == "agy":
+            return _agy_early_exit(gate, usage)
+        sys.stderr.write(usage)
         return 2 if gate == "security" else 0
     core = argv[0] if os.path.isabs(argv[0]) else os.path.join(here, argv[0])
     args = argv[1:]
-    agent = detect_agent(dict(os.environ))
     if flags["agents"] is not None and agent not in flags["agents"]:
+        if agent == "agy":
+            sys.stdout.write("{}")
+            sys.stdout.flush()
         return 0
     if flags["pydeps"]:
         ok, message = add_pydeps(here, gate)
         if not ok:
+            if agent == "agy":
+                return _agy_early_exit(gate, message)
             if gate != "security":
                 return 0
             sys.stderr.write(message)
@@ -476,27 +773,33 @@ def main(argv: list[str]) -> int:
         payload = None
     if not isinstance(payload, dict):
         # Let the core see the bytes it would have seen; security cores fail closed on bad input.
-        code, out, err = run_core(core, args, raw)
-        event = ""
+        r = run_core(core, args, raw, agent=agent)
+        r = crash_result(gate, "", r[2]) if r[0] == CRASHED else r
+        code, out, err = adapt_result(agent, gate, "", r, None) if agent == "agy" else r
     else:
-        event = str(payload.get("hook_event_name") or "")
+        event = str(payload.get("hookEventName") or payload.get("hook_event_name") or "") if agent == "agy" else str(payload.get("hook_event_name") or "")
         if (
             gate == "security"
             and event == "PreToolUse"
             and payload.get("toolInputTruncated") is True
         ):
-            code, out, err = deny(event, "[kura] Tool input was truncated by the agent; a security gate cannot check it.")
+            r = deny(event, "[kura] Tool input was truncated by the agent; a security gate cannot check it.")
+            code, out, err = adapt_result(agent, gate, event, r, payload) if agent == "agy" else r
         else:
-            results = []
-            for p in normalize(agent, payload):
-                unapplied = (p.get("tool_input") or {}).get("kura_unapplied")
-                if unapplied and gate == "security":
-                    path = p["tool_input"].get("file_path")
-                    results.append(deny(event, f"[kura] Cannot rebuild {path} from the patch ({unapplied}); a security gate cannot check it."))
-                    continue
-                r = run_core(core, args, json.dumps(p, ensure_ascii=False))
-                results.append(crash_result(gate, event, r[2]) if r[0] == CRASHED else r)
-            code, out, err = adapt_result(agent, gate, event, combine(results))
+            payloads = normalize(agent, payload)
+            if not payloads:
+                code, out, err = (0, "{}", "") if agent == "agy" else (0, "", "")
+            else:
+                results = []
+                for p in payloads:
+                    unapplied = (p.get("tool_input") or {}).get("kura_unapplied")
+                    if unapplied and gate == "security":
+                        path = p["tool_input"].get("file_path")
+                        results.append(deny(event, f"[kura] Cannot rebuild {path} from the patch ({unapplied}); a security gate cannot check it."))
+                        continue
+                    r = run_core(core, args, json.dumps(p, ensure_ascii=False), agent=agent)
+                    results.append(crash_result(gate, event, r[2]) if r[0] == CRASHED else r)
+                code, out, err = adapt_result(agent, gate, event, combine(results), payload)
     if out:
         sys.stdout.write(out)
     if err:

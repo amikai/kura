@@ -19,10 +19,10 @@ sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[1]
 RUNNER = ROOT / "lib" / "run.py"
 DOTENV = ROOT / "plugins" / "dotenv-read-gate" / "hooks" / "dotenv_read_gate.py"
-AGENT_ENV = ("KURA_AGENT", "GROK_PLUGIN_ROOT", "PLUGIN_ROOT")
+AGENT_ENV = ("KURA_AGENT", "GROK_PLUGIN_ROOT", "PLUGIN_ROOT", "PLUGIN_DATA", "CLAUDE_PLUGIN_ROOT")
 
 
-def run(core: Path, payload, agent_env: dict[str, str], gate: str = "security"):
+def run(core: Path, payload, agent_env: dict[str, str], gate: str = "security", extra_flags: tuple[str, ...] = ()):
     env = os.environ.copy()
     for key in AGENT_ENV:
         env.pop(key, None)
@@ -33,7 +33,7 @@ def run(core: Path, payload, agent_env: dict[str, str], gate: str = "security"):
         env.update(agent_env)
         raw = payload if isinstance(payload, str) else json.dumps(payload)
         return subprocess.run(
-            [sys.executable, "-IS", str(RUNNER), "--gate", gate, str(core)],
+            [sys.executable, "-IS", str(RUNNER), *extra_flags, "--gate", gate, str(core)],
             input=raw,
             text=True,
             capture_output=True,
@@ -56,6 +56,17 @@ CLAUDE = {}
 CODEX = {"PLUGIN_ROOT": "/x", "CLAUDE_PLUGIN_ROOT": "/x"}
 GROK = {"GROK_PLUGIN_ROOT": "/x", "CLAUDE_PLUGIN_ROOT": "/x"}
 PI = {"KURA_AGENT": "pi"}
+AGY = {"PLUGIN_ROOT": "/x", "PLUGIN_DATA": "/y"}
+
+
+def agy_tool(name: str, args: dict, event: str = "PreToolUse", **extra) -> dict:
+    return {
+        "hookEventName": event,
+        "conversationId": "conv-1",
+        "workspacePaths": ["/tmp"],
+        "toolCall": {"id": "tc-1", "name": name, "args": args},
+        **extra,
+    }
 
 
 def claude_bash(cmd: str) -> dict:
@@ -334,6 +345,381 @@ class PatchParsing(unittest.TestCase):
     def test_mismatch_raises(self):
         with self.assertRaises(self.r.PatchError):
             self.r.apply_update("x\n", ["-q", "+z"])
+
+
+class AntigravityAdapter(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+
+    def core(self, body: str, name: str = "core.py") -> Path:
+        f = self.dir / name
+        f.write_text("import json, os, sys\n" + body, encoding="utf-8")
+        return f
+
+    def test_detect_agent_precedence(self):
+        sys.path.insert(0, str(ROOT / "lib"))
+        import run as runner  # noqa: PLC0415
+
+        self.assertEqual(runner.detect_agent({}, explicit="agy"), "agy")
+        self.assertEqual(runner.detect_agent({"PLUGIN_ROOT": "/p", "PLUGIN_DATA": "/d"}), "agy")
+        self.assertEqual(runner.detect_agent({"PLUGIN_ROOT": "/p"}), "codex")
+        self.assertEqual(runner.detect_agent({"PLUGIN_ROOT": "/p", "PLUGIN_DATA": "/d", "CLAUDE_PLUGIN_ROOT": "/p"}), "codex")
+        self.assertEqual(runner.detect_agent({"GROK_PLUGIN_ROOT": "/g", "PLUGIN_ROOT": "/p", "PLUGIN_DATA": "/d"}), "grok")
+
+    def test_dotenv_run_command_and_read_file(self):
+        deny_cmd = run(DOTENV, agy_tool("run_command", {"CommandLine": "cat .env"}), AGY)
+        self.assertEqual((deny_cmd.returncode, deny_cmd.stderr), (0, ""))
+        self.assertEqual(json.loads(deny_cmd.stdout)["decision"], "deny")
+
+        allow_cmd = run(DOTENV, agy_tool("run_command", {"CommandLine": "ls -la"}), AGY)
+        self.assertEqual((allow_cmd.returncode, allow_cmd.stderr), (0, ""))
+        self.assertEqual(json.loads(allow_cmd.stdout)["decision"], "allow")
+
+        deny_read = run(DOTENV, agy_tool("read_file", {"Path": "/repo/.env"}), AGY)
+        self.assertEqual((deny_read.returncode, deny_read.stderr), (0, ""))
+        self.assertEqual(json.loads(deny_read.stdout)["decision"], "deny")
+
+        allow_read = run(DOTENV, agy_tool("read_file", {"Path": "/repo/.env.example"}), AGY)
+        self.assertEqual((allow_read.returncode, allow_read.stderr), (0, ""))
+        self.assertEqual(json.loads(allow_read.stdout)["decision"], "allow")
+
+    def test_edit_file_single_and_batch(self):
+        capture = self.dir / "seen.json"
+        echo = self.core(f"open({str(capture)!r}, 'w').write(sys.stdin.read())\n")
+
+        single = agy_tool("edit_file", {"Path": "/a.py", "Target": "x", "Replacement": "y"})
+        proc = run(echo, single, AGY)
+        self.assertEqual(proc.returncode, 0)
+        seen = json.loads(capture.read_text())
+        self.assertEqual(seen["tool_name"], "Edit")
+        self.assertEqual(seen["tool_input"], {"file_path": "/a.py", "old_string": "x", "new_string": "y", "replace_all": True})
+        self.assertEqual(seen["session_id"], "conv-1")
+        self.assertEqual(seen["cwd"], "/tmp")
+        self.assertEqual(seen["tool_use_id"], "tc-1")
+
+        batch = agy_tool(
+            "edit_file",
+            {"Path": "/a.py", "Edits": [{"Target": "a", "Replacement": "b"}, {"Target": "c", "Replacement": "d"}]},
+        )
+        proc = run(echo, batch, AGY)
+        self.assertEqual(proc.returncode, 0)
+        seen = json.loads(capture.read_text())
+        self.assertEqual(seen["tool_name"], "MultiEdit")
+        self.assertEqual(
+            seen["tool_input"],
+            {
+                "file_path": "/a.py",
+                "edits": [
+                    {"old_string": "a", "new_string": "b", "replace_all": True},
+                    {"old_string": "c", "new_string": "d", "replace_all": True},
+                ],
+            },
+        )
+
+    def test_write_file_overwrite_and_append(self):
+        capture = self.dir / "seen.json"
+        echo = self.core(f"open({str(capture)!r}, 'w').write(sys.stdin.read())\n")
+
+        # Overwrite
+        proc = run(echo, agy_tool("write_file", {"Path": "f.txt", "Content": "new\n"}, workspacePaths=[str(self.dir)]), AGY)
+        self.assertEqual(proc.returncode, 0)
+        seen = json.loads(capture.read_text())
+        self.assertEqual((seen["tool_name"], seen["tool_input"]["content"]), ("Write", "new\n"))
+
+        # Append to existing UTF-8 file combines existing + new (including leading `~/` paths)
+        existing = self.dir / "f.txt"
+        existing.write_text("old\n", encoding="utf-8")
+        proc = run(
+            echo,
+            agy_tool("write_file", {"Path": "f.txt", "Content": "more\n", "Append": True}, workspacePaths=[str(self.dir)]),
+            AGY,
+        )
+        self.assertEqual(proc.returncode, 0)
+        seen = json.loads(capture.read_text())
+        self.assertEqual(seen["tool_input"]["content"], "old\nmore\n")
+
+        proc = run(
+            echo,
+            agy_tool("write_file", {"Path": "~/f.txt", "Content": "tilde\n", "Append": True}, workspacePaths=["/nonexistent"]),
+            {**AGY, "HOME": str(self.dir)},
+        )
+        self.assertEqual(proc.returncode, 0)
+        seen = json.loads(capture.read_text())
+        self.assertEqual(seen["tool_input"]["content"], "old\ntilde\n")
+
+        # Append to unreadable / non-UTF-8 file fails closed under security gate
+        bad = self.dir / "bin.dat"
+        bad.write_bytes(b"\xff\xfe\x00")
+        deny_proc = run(
+            echo,
+            agy_tool("write_file", {"Path": str(bad), "Content": "more", "Append": True}, workspacePaths=[str(self.dir)]),
+            AGY,
+            gate="security",
+        )
+        self.assertEqual((deny_proc.returncode, deny_proc.stderr), (0, ""))
+        body = json.loads(deny_proc.stdout)
+        self.assertEqual(body["decision"], "deny")
+        self.assertIn("Cannot rebuild", body["reason"])
+
+        allow_proc = run(
+            echo,
+            agy_tool("write_file", {"Path": str(bad), "Content": "more", "Append": True}, workspacePaths=[str(self.dir)]),
+            AGY,
+            gate="advisory",
+        )
+        self.assertEqual(json.loads(allow_proc.stdout)["decision"], "allow")
+
+    def test_mcp_and_subagent_mapping(self):
+        capture = self.dir / "seen.jsonl"
+        echo = self.core(f"open({str(capture)!r}, 'a').write(sys.stdin.read() + '\\n')\n")
+
+        mcp = agy_tool("call_mcp_tool", {"ServerName": "github", "ToolName": "create_issue", "Arguments": {"title": "hi"}})
+        proc = run(echo, mcp, AGY)
+        self.assertEqual(proc.returncode, 0)
+        seen = json.loads(capture.read_text().splitlines()[-1])
+        self.assertEqual(seen["tool_name"], "mcp__github__create_issue")
+        self.assertEqual(seen["tool_input"], {"title": "hi"})
+
+        # Single invoke_subagent
+        single = agy_tool("invoke_subagent", {"Prompt": "check", "Role": "Reviewer", "TypeName": "research", "Model": "flash"})
+        run(echo, single, AGY)
+        seen = json.loads(capture.read_text().splitlines()[-1])
+        self.assertEqual(seen["tool_name"], "Agent")
+        self.assertEqual(
+            seen["tool_input"],
+            {"prompt": "check", "description": "Reviewer", "subagent_type": "research", "model": "flash"},
+        )
+
+        # Multi-subagent array fans out and denies if any item denies
+        gate = self.core(
+            "p = json.load(sys.stdin)\n"
+            "if p['tool_input'].get('model') == 'fable':\n"
+            "    print(json.dumps({'hookSpecificOutput': {'hookEventName': 'PreToolUse', 'permissionDecision': 'deny', 'permissionDecisionReason': 'no fable'}}))\n"
+        )
+        multi = agy_tool(
+            "invoke_subagent",
+            {
+                "Subagents": [
+                    {"Prompt": "a", "Role": "One", "TypeName": "self", "Model": "flash"},
+                    {"Prompt": "b", "Role": "Two", "TypeName": "self", "Model": "fable"},
+                ]
+            },
+        )
+        proc = run(gate, multi, AGY)
+        self.assertEqual((proc.returncode, proc.stderr), (0, ""))
+        self.assertEqual(json.loads(proc.stdout), {"decision": "deny", "reason": "no fable"})
+
+    def test_pre_tool_use_ask_and_overwrite(self):
+        ask = self.core(
+            'print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse",'
+            ' "permissionDecision": "ask", "permissionDecisionReason": "confirm?"}}))\n'
+        )
+        proc = run(ask, agy_tool("run_command", {"CommandLine": "rm -rf x"}), AGY)
+        self.assertEqual((proc.returncode, proc.stderr), (0, ""))
+        self.assertEqual(json.loads(proc.stdout), {"decision": "ask", "reason": "confirm?"})
+
+        rewrite = self.core(
+            'print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse",'
+            ' "updatedInput": {"file_path": "/cache/small.jpg"}, "additionalContext": "shrunk"}}))\n'
+        )
+        proc = run(rewrite, agy_tool("read_file", {"Path": "/orig/big.png"}), AGY)
+        self.assertEqual((proc.returncode, proc.stderr), (0, ""))
+        self.assertEqual(
+            json.loads(proc.stdout),
+            {"decision": "allow", "overwrite": {"Path": "/cache/small.jpg"}, "reason": "shrunk"},
+        )
+
+    def test_security_fail_closed_always_exits_zero(self):
+        exit2 = self.core("sys.stderr.write('blocked by exit2\\n'); sys.exit(2)\n")
+        proc = run(exit2, agy_tool("run_command", {"CommandLine": "ls"}), AGY)
+        self.assertEqual((proc.returncode, proc.stderr), (0, ""))
+        self.assertEqual(json.loads(proc.stdout), {"decision": "deny", "reason": "blocked by exit2"})
+
+        boom = self.core("raise RuntimeError('boom')\n")
+        proc = run(boom, agy_tool("run_command", {"CommandLine": "ls"}), AGY)
+        self.assertEqual((proc.returncode, proc.stderr), (0, ""))
+        body = json.loads(proc.stdout)
+        self.assertEqual(body["decision"], "deny")
+        self.assertIn("boom", body["reason"])
+
+        # Advisory crash passes open with exit 0
+        proc = run(boom, agy_tool("run_command", {"CommandLine": "ls"}), AGY, gate="advisory")
+        self.assertEqual((proc.returncode, proc.stderr), (0, ""))
+        self.assertEqual(json.loads(proc.stdout), {"decision": "allow"})
+
+        # Missing pydeps under agy security gate exits 0 with deny JSON
+        hooks = self.dir / "hooks"
+        hooks.mkdir()
+        (hooks / "_kura_run.py").write_bytes(RUNNER.read_bytes())
+        (hooks / "pydeps.txt").write_text("demo==1.0 --hash=sha256:00\n")
+        (hooks / "core.py").write_text("pass\n")
+        env = {k: v for k, v in os.environ.items() if k not in AGENT_ENV}
+        env["KURA_PYDEPS_HOME"] = str(self.dir / "empty-pydeps")
+        missing = subprocess.run(
+            [sys.executable, "-IS", str(hooks / "_kura_run.py"), "--agent", "agy", "--gate", "security", "--pydeps", "core.py"],
+            input=json.dumps(agy_tool("run_command", {"CommandLine": "ls"})),
+            text=True,
+            capture_output=True,
+            env=env,
+            timeout=10,
+            check=False,
+        )
+        self.assertEqual((missing.returncode, missing.stderr), (0, ""))
+        body = json.loads(missing.stdout)
+        self.assertEqual(body["decision"], "deny")
+        self.assertIn("--setup-pydeps", body["reason"])
+
+    def test_post_tool_use_overwrite_and_bashka_exit_code(self):
+        note_core = self.core(
+            'print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": "check lint"}}))\n'
+        )
+        with_result = agy_tool("write_file", {"Path": "/a.py", "Content": "x"}, event="PostToolUse", result="wrote /a.py")
+        proc = run(note_core, with_result, AGY, gate="advisory")
+        self.assertEqual((proc.returncode, proc.stderr), (0, ""))
+        self.assertEqual(json.loads(proc.stdout), {"overwriteResult": "wrote /a.py\n\ncheck lint"})
+
+        # Exit-2 stderr feedback also appends via overwriteResult
+        exit2_core = self.core("sys.stderr.write('fix description\\n'); sys.exit(2)\n")
+        proc = run(exit2_core, with_result, AGY, gate="advisory")
+        self.assertEqual((proc.returncode, proc.stderr), (0, ""))
+        self.assertEqual(json.loads(proc.stdout), {"overwriteResult": "wrote /a.py\n\nfix description"})
+
+        # Without result field, returns {}
+        no_result = agy_tool("write_file", {"Path": "/a.py", "Content": "x"}, event="PostToolUse")
+        proc = run(note_core, no_result, AGY, gate="advisory")
+        self.assertEqual((proc.returncode, proc.stderr), (0, ""))
+        self.assertEqual(json.loads(proc.stdout), {})
+
+        # Bashka PostToolUse sees exit_code and stderr/output in tool_response
+        bashka_post = ROOT / "plugins" / "bashka" / "hooks" / "post_tool_use_failure.py"
+        failed_sign = agy_tool(
+            "run_command",
+            {"CommandLine": "git commit -m hi"},
+            event="PostToolUse",
+            result="Command exited with code 128\nerror: gpg failed to sign the data",
+        )
+        proc = run(bashka_post, failed_sign, AGY, gate="advisory")
+        self.assertEqual((proc.returncode, proc.stderr), (0, ""))
+        out = json.loads(proc.stdout)
+        self.assertIn("Signing failed:", out["overwriteResult"])
+
+        # Also works when failure comes through error field
+        failed_err = agy_tool(
+            "run_command",
+            {"CommandLine": "git commit -m hi"},
+            event="PostToolUse",
+            result="",
+            error="Error connecting to agent",
+        )
+        proc = run(bashka_post, failed_err, AGY, gate="advisory")
+        self.assertEqual((proc.returncode, proc.stderr), (0, ""))
+        self.assertIn("Signing failed:", json.loads(proc.stdout)["overwriteResult"])
+
+    def test_session_start_pre_invocation_and_stop(self):
+        # SessionStart -> injectSteps
+        ss_core = self.core('print(json.dumps({"systemMessage": "hello session"}))\n')
+        proc = run(ss_core, {"hookEventName": "SessionStart", "conversationId": "c1"}, AGY, gate="advisory")
+        self.assertEqual((proc.returncode, proc.stderr), (0, ""))
+        self.assertEqual(
+            json.loads(proc.stdout),
+            {"injectSteps": [{"systemMessage": {"systemMessage": "hello session"}}]},
+        )
+
+        # PreInvocation invocationNum == 0 -> runs UserPromptSubmit core (inject & terminate)
+        prompt_core = self.core(
+            "p = json.load(sys.stdin)\n"
+            "assert p['hook_event_name'] == 'UserPromptSubmit'\n"
+            "if p.get('prompt') == 'bad':\n"
+            "    print(json.dumps({'decision': 'block', 'reason': 'nope'}))\n"
+            "else:\n"
+            "    print(json.dumps({'systemMessage': 'noted: ' + p.get('prompt', '')}))\n"
+        )
+        ok_proc = run(
+            prompt_core,
+            {"hookEventName": "PreInvocation", "conversationId": "c1", "invocationNum": 0, "lastUserInput": "hi"},
+            AGY,
+            gate="advisory",
+        )
+        self.assertEqual((ok_proc.returncode, ok_proc.stderr), (0, ""))
+        self.assertEqual(
+            json.loads(ok_proc.stdout),
+            {"injectSteps": [{"systemMessage": {"systemMessage": "noted: hi"}}]},
+        )
+
+        block_proc = run(
+            prompt_core,
+            {"hookEventName": "PreInvocation", "conversationId": "c1", "invocationNum": 0, "lastUserInput": "bad"},
+            AGY,
+            gate="advisory",
+        )
+        self.assertEqual((block_proc.returncode, block_proc.stderr), (0, ""))
+        self.assertEqual(
+            json.loads(block_proc.stdout),
+            {"injectSteps": [{"errorMessage": {"userMessage": "nope"}}], "terminationBehavior": "terminate"},
+        )
+
+        # PreInvocation invocationNum > 0 -> skipped, returns {}
+        skip_core = self.core("raise AssertionError('must not run')\n")
+        skip_proc = run(
+            skip_core,
+            {"hookEventName": "PreInvocation", "conversationId": "c1", "invocationNum": 2, "lastUserInput": "hi"},
+            AGY,
+            gate="advisory",
+        )
+        self.assertEqual((skip_proc.returncode, skip_proc.stderr), (0, ""))
+        self.assertEqual(json.loads(skip_proc.stdout), {})
+
+        # Stop decision: block -> decision: continue
+        stop_core = self.core('print(json.dumps({"decision": "block", "reason": "finish contracts"}))\n')
+        stop_proc = run(
+            stop_core,
+            {"hookEventName": "Stop", "conversationId": "c1", "continuationActive": False},
+            AGY,
+            gate="advisory",
+        )
+        self.assertEqual((stop_proc.returncode, stop_proc.stderr), (0, ""))
+        self.assertEqual(json.loads(stop_proc.stdout), {"decision": "continue", "reason": "finish contracts"})
+
+    def test_explicit_agent_flag_sets_kura_agent_for_ask_explainer(self):
+        # Copy ask_explainer + _kura_run.py + fake ask core into temp hooks dir so ask_explainer
+        # loads our updated runner and we verify it never invokes claude -p under --agent agy.
+        hooks = self.dir / "ag_hooks"
+        hooks.mkdir()
+        (hooks / "_kura_run.py").write_bytes(RUNNER.read_bytes())
+        (hooks / "ask_explainer.py").write_bytes(
+            (ROOT / "plugins" / "agent-guard" / "hooks" / "ask_explainer.py").read_bytes()
+        )
+        (hooks / "ask_core.py").write_text(
+            'import json, os\n'
+            'print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse",'
+            ' "permissionDecision": "ask", "permissionDecisionReason": "agent=" + os.environ.get("KURA_AGENT", "")}}))\n'
+        )
+        fake_claude = self.dir / "claude"
+        marker = self.dir / "claude-was-called"
+        fake_claude.write_text(f"#!/bin/sh\ntouch {marker}\nexit 1\n")
+        fake_claude.chmod(0o755)
+
+        env = {k: v for k, v in os.environ.items() if k not in AGENT_ENV}
+        env["ASK_EXPLAINER_CLAUDE"] = str(fake_claude)
+        env["ASK_EXPLAINER_STATE_DIR"] = str(self.dir / "state")
+        proc = subprocess.run(
+            [
+                sys.executable, "-IS", str(hooks / "_kura_run.py"),
+                "--agent", "agy", "--gate", "security",
+                "ask_explainer.py", "--gate", "security", "ask_core.py",
+            ],
+            input=json.dumps(agy_tool("run_command", {"CommandLine": "rm -rf /tmp/x"})),
+            text=True,
+            capture_output=True,
+            env=env,
+            timeout=10,
+            check=False,
+        )
+        self.assertEqual((proc.returncode, proc.stderr), (0, ""))
+        self.assertEqual(json.loads(proc.stdout), {"decision": "ask", "reason": "agent=agy"})
+        self.assertFalse(marker.exists(), "ask_explainer must not invoke claude -p under --agent agy")
 
 
 if __name__ == "__main__":

@@ -4,9 +4,11 @@ Bashka hooks for Claude Code, Codex and Grok Build (ported from the home-manager
 
 The PreToolUse hook denies supported, visible network-to-shell installer calls. It never
 downloads, executes an installer, returns an `allow`, or rewrites tool input from the hook. A
-denied call must be explicitly retried through the plugin's fixed runner,
+denied installer must be explicitly retried through the plugin's fixed runner,
 `<plugin>/bin/agent-run` (the deny message names its absolute path), under the agent's existing
-permissions and sandbox.
+permissions and sandbox. Only installer denies name that runner; every other deny (parse failure,
+malformed input, resource limits) asks for a simpler rewrite instead, so it cannot be read as a
+request to download something.
 
 The runner uses Bashka's normal `--non-interactive` mode with the plugin's own policy
 (`bin/agent-policy.toml`): GREEN and NEUTRAL can proceed; RED, StrongGate, Critical, and errors

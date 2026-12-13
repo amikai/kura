@@ -110,6 +110,17 @@ class Deny(Exception):
     pass
 
 
+# Deny reasons for visible network-to-shell installers: only these point at the agent-run entry.
+INSTALLER_REASONS = frozenset(
+    {
+        "downloaded content is passed directly to a shell or raw Bashka",
+        "a visible network pipeline feeds a shell or raw Bashka",
+        "downloaded content is redirected into a shell",
+        "downloaded content is inserted into shell stdin",
+    }
+)
+
+
 class Budget:
     def __init__(self, started=STARTED):
         self.total_due = started + TOTAL_SECONDS
@@ -854,14 +865,23 @@ def alarm(_signum, _frame):
 
 
 def emit_deny(reason):
+    if reason in INSTALLER_REASONS:
+        emit(
+            f"Bashka guard: {reason}. The original command was not approved or rewritten. "
+            f"Only for an authorized Bash-compatible installation, explicitly retry the download piped to {shlex.quote(ENTRY)} "
+            "with installer arguments only. This entry EXECUTES allowed scripts; it is not a read-only checker. "
+            "For read-only analysis, download without execution and inspect/check the saved content instead. "
+            "GREEN/NEUTRAL may proceed; RED, stronger gates, and errors stop. "
+            "Do not silently replace sh/zsh/source-specific semantics; ask the user if needed."
+        )
+        return
+    # Not an installer: the guard could not check this command, so naming the installer entry
+    # would only read as a request to download something.
     hint = PARSE_HINT + " " if reason == PARSE_FAILURE else ""
     emit(
-        f"Bashka guard: {reason}. The original command was not approved or rewritten. "
-        f"{hint}Only for an authorized Bash-compatible installation, explicitly retry the download piped to {shlex.quote(ENTRY)} "
-        "with installer arguments only. This entry EXECUTES allowed scripts; it is not a read-only checker. "
-        "For read-only analysis, download without execution and inspect/check the saved content instead. "
-        "GREEN/NEUTRAL may proceed; RED, stronger gates, and errors stop. "
-        "Do not silently replace sh/zsh/source-specific semantics; ask the user if needed."
+        f"Bashka guard: {reason}. The original command was not run. {hint}"
+        "The guard could not confirm this command is safe: rewrite it in a simpler form, "
+        "do not work around the guard, and ask the user if it cannot be simplified."
     )
 
 

@@ -25,11 +25,11 @@ matcher = "Bash"
 script = "post_tool_use_failure.py"
 timeout = 5
 
-# Grok reports a non-zero shell exit as PostToolUse (toolResult.exit_code); Claude would run this
-# on every successful call, so it is Grok only.
+# Grok and Antigravity report a non-zero shell exit as PostToolUse (not PostToolUseFailure);
+# Claude would run this on every successful call, so it is scoped to grok and agy.
 [[hook]]
 event = "PostToolUse"
 matcher = "Bash"
 script = "post_tool_use_failure.py"
-agents = ["grok"]
+agents = ["grok", "agy"]
 timeout = 5

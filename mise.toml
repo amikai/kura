@@ -85,6 +85,10 @@ run = "python3 -IS tools/install_agents.py codex"
 description = "Copy the generated pi agents into ~/.pi/agent/agents (needs a pi subagent extension)"
 run = "python3 -IS tools/install_agents.py pi"
 
+[tasks."install:agy-agents"]
+description = "Copy the generated Antigravity agents into ~/.gemini/config/agents"
+run = "python3 -IS tools/install_agents.py agy"
+
 [tasks.ci]
 description = "What CI runs"
 depends = ["check", "test"]

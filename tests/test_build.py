@@ -171,7 +171,7 @@ class AntigravityBuild(unittest.TestCase):
         self.assertEqual(events["PreInvocation"][0]["type"], "command")
         self.assertEqual(events["Stop"][0]["type"], "command")
 
-    def test_agy_target_without_supported_components_errors(self):
+    def test_agy_target_without_supported_components_is_skipped(self):
         with tempfile.TemporaryDirectory() as t:
             tmp = Path(t)
             pdir = tmp / "plugins" / "only-precompact"
@@ -181,16 +181,16 @@ class AntigravityBuild(unittest.TestCase):
                 'name = "only-precompact"\n'
                 'version = "0.1.0"\n'
                 'description = "x"\n'
-                'targets = ["claude", "agy"]\n'
                 '[[hook]]\n'
                 'event = "PreCompact"\n'
                 'matcher = "*"\n'
                 'script = "h.py"\n'
             )
             with mock.patch.object(build, "PLUGINS", tmp / "plugins"), mock.patch.object(build, "ROOT", tmp):
-                with self.assertRaises(build.BuildError) as ctx:
-                    build.render()
-            self.assertIn("target agy has no supported skill, agent or hook", str(ctx.exception))
+                rendered = build.render()
+            self.assertNotIn(pdir / ".antigravity-plugin" / "plugin.json", rendered)
+            self.assertNotIn(pdir / "hooks.json", rendered)
+            self.assertIn(pdir / ".claude-plugin" / "plugin.json", rendered)
 
 
 class HookCommands(unittest.TestCase):

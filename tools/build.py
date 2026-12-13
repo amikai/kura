@@ -457,11 +457,10 @@ def render() -> dict[Path, bytes]:
             out[d / "hooks" / "pydeps.txt"] = (PYDEPS / f"{s['pydeps']}.txt").read_bytes()
         if "agy" in s["targets"]:
             agy_hooks = agy_hooks_json(s)
-            if not (s["_skills"] or s["_agents"] or agy_hooks):
-                raise BuildError(f"plugins/{s['name']}/plugin.toml: target agy has no supported skill, agent or hook")
-            out[d / ".antigravity-plugin" / "plugin.json"] = agy_plugin_manifest(s).encode()
-            if agy_hooks is not None:
-                out[d / "hooks.json"] = agy_hooks.encode()
+            if s["_skills"] or s["_agents"] or agy_hooks is not None:
+                out[d / ".antigravity-plugin" / "plugin.json"] = agy_plugin_manifest(s).encode()
+                if agy_hooks is not None:
+                    out[d / "hooks.json"] = agy_hooks.encode()
         for a in s["_agents"]:
             if "codex" in s["targets"]:
                 out[d / "codex" / "agents" / f"{a['name']}.toml"] = codex_agent(a).encode()

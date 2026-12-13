@@ -4,8 +4,6 @@ description = "Adds a Handoff Context section to every compaction summary so a f
 category = "productivity"
 keywords = ["compact", "handoff", "context", "hook"]
 license = "MIT"
-# Antigravity has no PreCompact hook event.
-targets = ["claude", "codex", "grok", "pi"]
 
 [[hook]]
 event = "PreCompact"

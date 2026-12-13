@@ -45,6 +45,7 @@ run = '''
 set -euo pipefail
 python3 -IS tests/test_run.py
 python3 -IS tests/test_build.py
+python3 -IS tests/test_evals.py
 for t in plugins/*/tests/test_*.py; do
   python3 -IS "$t"
 done
@@ -62,6 +63,19 @@ if [ -n "$bats_dirs" ]; then
   bats --recursive $bats_dirs
 fi
 '''
+
+# Skill evals run only on this machine, on your own Claude Code login (never in CI), and cost
+# model usage: cases × runs agent runs, twice for eval:delta. The graders in plugins/*/evals are
+# free (tool_used, regex), so no judge model is called unless a case adds an llm grader.
+[tasks.eval]
+description = "Run one plugin's eval suite with the plugin loaded only (trigger and outcome scores)"
+usage = 'arg "<plugin>" help="Plugin directory name under plugins/, e.g. compose-lint"'
+run = 'claude plugin eval "plugins/${usage_plugin}" --model claude-opus-5-5 --ablation none --max-cost-usd 3 --threshold 0.8 --no-publish'
+
+[tasks."eval:delta"]
+description = "Run one plugin's eval suite with and without the plugin and report the score delta"
+usage = 'arg "<plugin>" help="Plugin directory name under plugins/, e.g. compose-lint"'
+run = 'claude plugin eval "plugins/${usage_plugin}" --model claude-opus-5-5 --ablation with-without --max-cost-usd 6 --threshold 0.8 --no-publish'
 
 [tasks."install:codex-agents"]
 description = "Copy the generated Codex agents into ~/.codex/agents (Codex plugins cannot ship agents)"

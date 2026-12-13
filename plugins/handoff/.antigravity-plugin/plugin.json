@@ -1,0 +1,18 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "handoff",
+  "version": "0.1.0",
+  "description": "Hand the current conversation off to another agent session: write a handoff document and optionally deliver it to an agent in a neighboring Rex pane",
+  "author": {
+    "name": "charliie-dev"
+  },
+  "homepage": "https://github.com/charliie-dev/kura/tree/main/plugins/handoff",
+  "repository": "https://github.com/charliie-dev/kura",
+  "license": "MIT",
+  "keywords": [
+    "handoff",
+    "rex",
+    "session",
+    "skill"
+  ]
+}

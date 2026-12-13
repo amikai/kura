@@ -1,0 +1,19 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "imp",
+  "version": "0.1.0",
+  "description": "Contract-first PR flow for repositories checked by charliie-dev/meta: imp and contract-review skills, Contract reminders and Stop receipt gate, and a permit gate against loosening Contracts",
+  "author": {
+    "name": "charliie-dev"
+  },
+  "homepage": "https://github.com/charliie-dev/kura/tree/main/plugins/imp",
+  "repository": "https://github.com/charliie-dev/kura",
+  "license": "MIT",
+  "keywords": [
+    "contract",
+    "pr",
+    "workflow",
+    "hook",
+    "skill"
+  ]
+}

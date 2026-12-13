@@ -1,0 +1,45 @@
+{
+  "imp": {
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -IS ./hooks/_kura_run.py --agent agy --gate advisory imp_contract.py preflight",
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -IS ./hooks/_kura_run.py --agent agy --gate security imp_permit_gate.py",
+            "timeout": 40
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -IS ./hooks/_kura_run.py --agent agy --gate advisory imp_contract.py pending",
+            "timeout": 75
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 -IS ./hooks/_kura_run.py --agent agy --gate advisory imp_contract.py stop",
+        "timeout": 90
+      }
+    ]
+  }
+}

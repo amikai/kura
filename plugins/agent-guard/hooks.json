@@ -1,0 +1,23 @@
+{
+  "agent-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command|edit_file|write_file|call_mcp_tool|mcp_.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -IS ./hooks/_kura_run.py --agent agy --gate security ask_explainer.py --gate security --pydeps pre_tool_use.py",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python3 -IS ./hooks/_kura_run.py --agent agy --gate advisory session_start.py",
+        "timeout": 5
+      }
+    ]
+  }
+}

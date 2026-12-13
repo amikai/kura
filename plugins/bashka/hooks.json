@@ -1,0 +1,28 @@
+{
+  "bashka": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -IS ./hooks/_kura_run.py --agent agy --gate security --pydeps pre_tool_use.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -IS ./hooks/_kura_run.py --agent agy --gate advisory --agents grok,agy post_tool_use_failure.py",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

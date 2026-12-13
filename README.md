@@ -1,6 +1,6 @@
 # kura
 
-Atomic agent-harness plugins (skills, hooks, subagents) for Claude Code, Codex, Grok Build and pi.
+Atomic agent-harness plugins (skills, hooks, subagents) for Claude Code, Codex, Grok Build, pi and Antigravity.
 One capability per plugin: what you install together and turn off together ships as one plugin.
 
 ## Install
@@ -32,6 +32,14 @@ pi (skills only for now; one package for the whole repo, filter in settings):
 pi install git:github.com/charliie-dev/kura
 ```
 
+Antigravity (`agy`; reads `.antigravity-plugin/plugin.json` and root `hooks.json`):
+
+```sh
+agy plugin install https://github.com/charliie-dev/kura/tree/main/plugins/dotenv-read-gate
+# or from a local checkout:
+agy plugin install ./plugins/dotenv-read-gate
+```
+
 ### Python packages for hooks
 
 Hooks start with the `python3` on PATH and use the standard library. A plugin whose hooks import
@@ -50,18 +58,21 @@ security gate blocks the call and names the command above with the plugin's real
 ### Subagents
 
 Claude Code and Grok Build load a plugin's `agents/*.md` with the plugin. Codex plugins cannot
-ship agents and pi has no native subagents, so the build also writes per-agent copies that you
+ship agents, pi has no native subagents, and Antigravity skips Claude-format `agents/*.md` while
+still installing the plugin's skills and hooks, so the build writes per-agent copies that you
 install from a checkout of this repo:
 
 ```sh
 mise run install:codex-agents   # -> ${CODEX_HOME:-~/.codex}/agents/*.toml
 mise run install:pi-agents      # -> ${PI_CODING_AGENT_DIR:-~/.pi/agent}/agents/*.md
+mise run install:agy-agents     # -> ${AGY_CONFIG_DIR:-~/.gemini/config}/agents/*.md
 ```
 
 pi needs a subagent extension to use them (for example pi's `examples/extensions/subagent`); kura
-does not ship one. Neither copy carries Claude Code's `model`, `effort` or tool restrictions:
-Codex agents inherit the parent's model and sandbox, pi agents get the mapped built-in tools.
-Agents that preload skills in Claude Code are told to load them instead.
+does not ship one. None of the copies carries Claude Code's `model` or `effort`: Codex agents
+inherit the parent's model and sandbox, pi agents get mapped built-in tools, and Antigravity agents
+set `model: inherit` with mapped Antigravity tool names. Agents that preload skills in Claude Code
+are told to load them instead.
 
 ## Layout
 
@@ -73,16 +84,19 @@ plugins/<name>/
   hooks/<core>.py           hook cores, written against Claude Code's hook protocol
   tests/                    fixtures, run by `mise run test`
   .claude-plugin/plugin.json, hooks/hooks.json, hooks/_kura_run.py   generated
+  .antigravity-plugin/plugin.json, hooks.json                        generated (Antigravity)
 lib/run.py                  hook runner copied into every plugin with hooks
 tools/build.py              generator
 ```
 
 Codex and Grok Build both read `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` and
 `hooks/hooks.json`, and both set `CLAUDE_PLUGIN_ROOT`, so one set of generated files serves all
-three. Their hook payloads differ, so every hook runs through `_kura_run.py`, which rewrites the
-payload into Claude Code's shape (Grok's camelCase keys and tool names, Codex `apply_patch` split
-per file, pi's lowercase tools) and rewrites answers an agent reads differently (Codex has no
-`ask`: a security gate denies instead).
+three. Antigravity reads `.antigravity-plugin/plugin.json` and root `hooks.json`, which invokes
+`./hooks/_kura_run.py --agent agy`. Because each agent's hook payload differs, every hook runs
+through `_kura_run.py`, which rewrites the payload into Claude Code's shape (Grok's camelCase keys
+and tool names, Codex `apply_patch` split per file, pi's lowercase tools, Antigravity's `toolCall`
+shape and `PreInvocation` debouncing) and rewrites answers an agent reads differently (Codex has no
+`ask`: a security gate denies instead; Antigravity requires exit `0` and strict per-event JSON).
 
 ## Develop
 
@@ -100,7 +114,7 @@ description = "..."
 category = "security"
 keywords = ["security"]
 license = "MIT"
-targets = ["claude", "codex", "grok", "pi"]   # default: all
+targets = ["claude", "codex", "grok", "pi", "agy"]   # default: all
 
 [[hook]]
 event = "PreToolUse"
@@ -112,9 +126,11 @@ timeout = 10
 # pydeps = true                    # import the plugin-level `pydeps = "<lock>"` packages
 ```
 
-A security gate's hooks.json entry also gets `"onFailure": "block"`: Claude Code (2.1.295 and
-later) and Codex then block the call when the hook cannot start, crashes or times out. Grok ignores
-the field and fails open.
+A security gate's `hooks/hooks.json` entry also gets `"onFailure": "block"`: Claude Code (2.1.295
+and later) and Codex then block the call when the hook cannot start, crashes or times out. Grok
+ignores the field and fails open. Antigravity fails open on any non-zero exit or timeout, so
+`_kura_run.py` converts security-gate exit `2`, core crashes and missing pydeps into exit `0` with
+`{"decision": "deny"}`.
 
 Plugin-level `pydeps = "tree-sitter"` copies `lib/pydeps/tree-sitter.txt` (generated from
 `tree-sitter.in` with `uv pip compile --generate-hashes`) into `hooks/pydeps.txt`.

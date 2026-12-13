@@ -1,0 +1,16 @@
+{
+  "always-on-size-gate": {
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -IS ./hooks/_kura_run.py --agent agy --gate security always_on_size_gate.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "container-security",
+  "version": "0.1.0",
+  "description": "Harden containers in a Dockerfile or compose file: rootless, cap_drop, no-new-privileges, read-only rootfs, Docker socket safety, distroless, secure volumes. Credit: 11notes/RTFM",
+  "author": {
+    "name": "charliie-dev"
+  },
+  "homepage": "https://github.com/charliie-dev/kura/tree/main/plugins/container-security",
+  "repository": "https://github.com/charliie-dev/kura",
+  "license": "NOASSERTION",
+  "keywords": [
+    "docker",
+    "compose",
+    "container",
+    "security",
+    "hardening",
+    "skill"
+  ]
+}

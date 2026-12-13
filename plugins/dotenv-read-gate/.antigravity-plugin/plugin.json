@@ -1,0 +1,18 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "dotenv-read-gate",
+  "version": "0.1.0",
+  "description": "Security gate: blocks printing .env-style secret files through Read or Bash; listing key names and grepping non-secret keys still pass",
+  "author": {
+    "name": "charliie-dev"
+  },
+  "homepage": "https://github.com/charliie-dev/kura/tree/main/plugins/dotenv-read-gate",
+  "repository": "https://github.com/charliie-dev/kura",
+  "license": "MIT",
+  "keywords": [
+    "security",
+    "dotenv",
+    "secrets",
+    "hook"
+  ]
+}

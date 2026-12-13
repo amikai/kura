@@ -1,0 +1,16 @@
+{
+  "dotenv-read-gate": {
+    "PreToolUse": [
+      {
+        "matcher": "read_file|run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -IS ./hooks/_kura_run.py --agent agy --gate security dotenv_read_gate.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

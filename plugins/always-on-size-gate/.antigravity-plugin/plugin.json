@@ -1,0 +1,19 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "always-on-size-gate",
+  "version": "0.1.0",
+  "description": "Security gate: blocks Write/Edit/MultiEdit that grow always-on rule files (CLAUDE.md, rules/common, rules/external) past their size caps; shrinking edits always pass",
+  "author": {
+    "name": "charliie-dev"
+  },
+  "homepage": "https://github.com/charliie-dev/kura/tree/main/plugins/always-on-size-gate",
+  "repository": "https://github.com/charliie-dev/kura",
+  "license": "MIT",
+  "keywords": [
+    "security",
+    "claude-md",
+    "rules",
+    "size",
+    "hook"
+  ]
+}

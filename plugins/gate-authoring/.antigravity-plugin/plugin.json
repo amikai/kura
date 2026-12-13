@@ -1,0 +1,19 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "gate-authoring",
+  "version": "0.1.0",
+  "description": "Design checklist for agent hooks and gates (threat model, surface table, fixtures, bypass table), with a once-per-session nudge when hook sources are edited",
+  "author": {
+    "name": "charliie-dev"
+  },
+  "homepage": "https://github.com/charliie-dev/kura/tree/main/plugins/gate-authoring",
+  "repository": "https://github.com/charliie-dev/kura",
+  "license": "MIT",
+  "keywords": [
+    "hooks",
+    "gates",
+    "security",
+    "skill",
+    "hook"
+  ]
+}

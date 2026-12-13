@@ -4,7 +4,7 @@
     "name": "charliie-dev"
   },
   "metadata": {
-    "description": "Atomic agent-harness plugins (skills and hooks) for Claude Code, Codex, Grok Build and pi"
+    "description": "Atomic agent-harness plugins (skills and hooks) for Claude Code, Codex, Grok Build, pi and Antigravity"
   },
   "plugins": [
     {

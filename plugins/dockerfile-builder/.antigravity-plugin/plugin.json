@@ -1,0 +1,20 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "dockerfile-builder",
+  "version": "0.1.0",
+  "description": "Build secure, minimal, production-ready Dockerfiles: multi-stage, rootless, distroless, pinned images. Credit: 11notes/RTFM",
+  "author": {
+    "name": "charliie-dev"
+  },
+  "homepage": "https://github.com/charliie-dev/kura/tree/main/plugins/dockerfile-builder",
+  "repository": "https://github.com/charliie-dev/kura",
+  "license": "NOASSERTION",
+  "keywords": [
+    "docker",
+    "dockerfile",
+    "container",
+    "rootless",
+    "distroless",
+    "skill"
+  ]
+}

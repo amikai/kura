@@ -1,0 +1,19 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "model-routing-gate",
+  "version": "0.1.0",
+  "description": "Advisory gate: subagent and Workflow agent() calls must name a model; fable and fork need an explicit reason marker in the description",
+  "author": {
+    "name": "charliie-dev"
+  },
+  "homepage": "https://github.com/charliie-dev/kura/tree/main/plugins/model-routing-gate",
+  "repository": "https://github.com/charliie-dev/kura",
+  "license": "MIT",
+  "keywords": [
+    "model",
+    "routing",
+    "subagent",
+    "workflow",
+    "hook"
+  ]
+}

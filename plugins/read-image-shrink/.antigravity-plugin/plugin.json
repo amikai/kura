@@ -1,0 +1,18 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "read-image-shrink",
+  "version": "0.1.0",
+  "description": "Shrinks large images to a 1568px long edge (JPEG) before the Read tool loads them, so transcripts stay small; macOS sips, a no-op elsewhere",
+  "author": {
+    "name": "charliie-dev"
+  },
+  "homepage": "https://github.com/charliie-dev/kura/tree/main/plugins/read-image-shrink",
+  "repository": "https://github.com/charliie-dev/kura",
+  "license": "MIT",
+  "keywords": [
+    "hooks",
+    "images",
+    "transcript",
+    "macos"
+  ]
+}

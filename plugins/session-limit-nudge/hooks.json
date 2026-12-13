@@ -1,0 +1,16 @@
+{
+  "session-limit-nudge": {
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -IS ./hooks/_kura_run.py --agent agy --gate advisory session_limit_nudge.py",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "model-routing-gate": {
+    "PreToolUse": [
+      {
+        "matcher": "invoke_subagent|run_workflow",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -IS ./hooks/_kura_run.py --agent agy --gate advisory model_routing_gate.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

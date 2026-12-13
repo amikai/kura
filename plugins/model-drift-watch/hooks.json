@@ -1,0 +1,11 @@
+{
+  "model-drift-watch": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python3 -IS ./hooks/_kura_run.py --agent agy --gate advisory model_drift_watch.py",
+        "timeout": 10
+      }
+    ]
+  }
+}

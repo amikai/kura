@@ -1,0 +1,16 @@
+{
+  "code-search-root-gate": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -IS ./hooks/_kura_run.py --agent agy --gate advisory code_search_root_gate.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "copilot-tools": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command|invoke_subagent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -IS ./hooks/_kura_run.py --agent agy --gate advisory ../skills/review-loop/scripts/loop-guard.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

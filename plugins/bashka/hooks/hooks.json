@@ -32,7 +32,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -IS \"${CLAUDE_PLUGIN_ROOT}/hooks/_kura_run.py\" --gate advisory --agents grok post_tool_use_failure.py",
+            "command": "python3 -IS \"${CLAUDE_PLUGIN_ROOT}/hooks/_kura_run.py\" --gate advisory --agents grok,agy post_tool_use_failure.py",
             "timeout": 5
           }
         ]

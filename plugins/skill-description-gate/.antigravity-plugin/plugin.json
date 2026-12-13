@@ -1,0 +1,18 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "skill-description-gate",
+  "version": "0.1.0",
+  "description": "Quality gate for SKILL.md descriptions: hard minimum length, soft advice on trigger wording and exclusions, sent back to the agent on save",
+  "author": {
+    "name": "charliie-dev"
+  },
+  "homepage": "https://github.com/charliie-dev/kura/tree/main/plugins/skill-description-gate",
+  "repository": "https://github.com/charliie-dev/kura",
+  "license": "MIT",
+  "keywords": [
+    "hooks",
+    "skills",
+    "description",
+    "lint"
+  ]
+}

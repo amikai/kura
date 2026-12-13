@@ -1,0 +1,21 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "bashka",
+  "version": "0.1.0",
+  "description": "Bashka guard for Bash calls: denies visible network-to-shell installer forms (to be retried through the fixed bashka runner), sandbox-incompatible /tmp, fd and git forms, unchecked test exit statuses and disabled commit signing; steers failed signing to the user",
+  "author": {
+    "name": "charliie-dev"
+  },
+  "homepage": "https://github.com/charliie-dev/kura/tree/main/plugins/bashka",
+  "repository": "https://github.com/charliie-dev/kura",
+  "license": "MIT",
+  "keywords": [
+    "bashka",
+    "installer",
+    "curl-pipe-bash",
+    "sandbox",
+    "signing",
+    "hook",
+    "security"
+  ]
+}

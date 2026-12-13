@@ -1,0 +1,18 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "api-error-auto-continue",
+  "version": "0.1.0",
+  "description": "Retries after transient API errors (server_error, overloaded, stream cut, upstream 429) by typing a continue prompt into the Rex pane through the user's Rex agent_auto_continue action",
+  "author": {
+    "name": "charliie-dev"
+  },
+  "homepage": "https://github.com/charliie-dev/kura/tree/main/plugins/api-error-auto-continue",
+  "repository": "https://github.com/charliie-dev/kura",
+  "license": "MIT",
+  "keywords": [
+    "api-error",
+    "retry",
+    "rex",
+    "hook"
+  ]
+}
